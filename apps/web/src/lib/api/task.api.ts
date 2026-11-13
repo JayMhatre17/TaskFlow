@@ -84,6 +84,8 @@ export type TaskComment = {
   authorId: number | null;
   author: TaskUserIdentity | null;
   content: string;
+  contentContent: RichTextDocument | null;
+  mentions: TaskUserIdentity[];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -96,6 +98,12 @@ export type TaskCommentsResponse = {
 export type CreateTaskCommentResponse = {
   comment: TaskComment;
 };
+
+export type TaskCommentContentInput =
+  | { content: string; contentContent?: never }
+  | { content?: never; contentContent: RichTextDocument };
+
+export type UpdateTaskCommentResponse = CreateTaskCommentResponse;
 
 export type TaskActivityAction =
   | "CREATED"
@@ -209,11 +217,31 @@ export const getTaskComments = (taskId: number) =>
     path: `/api/tasks/${taskId}/comments`,
   });
 
-export const createTaskComment = (taskId: number, content: string) =>
+export const createTaskComment = (
+  taskId: number,
+  content: TaskCommentContentInput,
+) =>
   apiRequest<CreateTaskCommentResponse>({
     method: "POST",
     path: `/api/tasks/${taskId}/comments`,
-    body: { content },
+    body: content,
+  });
+
+export const updateTaskComment = (
+  taskId: number,
+  commentId: number,
+  content: TaskCommentContentInput,
+) =>
+  apiRequest<UpdateTaskCommentResponse>({
+    method: "PATCH",
+    path: `/api/tasks/${taskId}/comments/${commentId}`,
+    body: content,
+  });
+
+export const deleteTaskComment = (taskId: number, commentId: number) =>
+  apiRequest<void>({
+    method: "DELETE",
+    path: `/api/tasks/${taskId}/comments/${commentId}`,
   });
 
 export const getTaskActivities = (taskId: number) =>

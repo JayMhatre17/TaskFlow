@@ -5,6 +5,7 @@ export const RICH_TEXT_VERSION = 1 as const;
 export const RICH_TEXT_LIMITS = {
   project: { maxSerializedBytes: 64 * 1024, maxRenderedTextLength: 1_000 },
   task: { maxSerializedBytes: 128 * 1024, maxRenderedTextLength: 2_000 },
+  comment: { maxSerializedBytes: 64 * 1024, maxRenderedTextLength: 2_000 },
 } as const;
 
 const alignments = ["left", "center", "right", "justify"] as const;
@@ -28,7 +29,12 @@ export type RichTextMark =
 
 export type RichTextInlineNode =
   | { type: "text"; text: string; marks?: RichTextMark[] }
-  | { type: "hardBreak" };
+  | { type: "hardBreak" }
+  | {
+      type: "mention";
+      attrs: { id: number; label?: string | null; mentionSuggestionChar?: "@" };
+      marks?: RichTextMark[];
+    };
 export type RichTextParagraphNode = {
   type: "paragraph";
   attrs?: { textAlign?: RichTextAlignment | null };
@@ -130,8 +136,17 @@ const textNodeSchema = z
   .strict();
 
 const hardBreakNodeSchema = z.object({ type: z.literal("hardBreak") }).strict();
+const mentionNodeSchema = z.object({
+  type: z.literal("mention"),
+  attrs: z.object({
+    id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    label: z.string().trim().min(1).max(120).nullable().optional(),
+    mentionSuggestionChar: z.literal("@").optional(),
+  }).strict(),
+  marks: z.array(markSchema).optional(),
+}).strict();
 
-const inlineNodeSchema = z.discriminatedUnion("type", [textNodeSchema, hardBreakNodeSchema]);
+const inlineNodeSchema = z.discriminatedUnion("type", [textNodeSchema, hardBreakNodeSchema, mentionNodeSchema]);
 
 const paragraphNodeSchema = z
   .object({
@@ -267,7 +282,7 @@ blockNodeSchema = z.lazy(() =>
   ]),
 );
 
-export const richTextDocumentSchema = z
+const baseRichTextDocumentSchema = z
   .object({
     version: z.literal(RICH_TEXT_VERSION),
     type: z.literal("doc"),
@@ -275,7 +290,11 @@ export const richTextDocumentSchema = z
   })
   .strict();
 
-export type RichTextEntity = keyof typeof RICH_TEXT_LIMITS;
+export const richTextDocumentSchema = baseRichTextDocumentSchema.superRefine((document, context) => {
+  addMentionRestriction(document, context, false);
+});
+
+export type RichTextEntity = "project" | "task";
 
 export function extractRichTextPlainText(document: RichTextDocument): string {
   return document.content.map(extractBlockText).join("\n");
@@ -305,6 +324,25 @@ export function createRichTextDocumentSchema(entity: RichTextEntity) {
   });
 }
 
+export const taskCommentRichTextDocumentSchema = baseRichTextDocumentSchema.superRefine((document, context) => {
+  const limits = RICH_TEXT_LIMITS.comment;
+  const serializedBytes = Buffer.byteLength(JSON.stringify(document), "utf8");
+  if (serializedBytes > limits.maxSerializedBytes) {
+    context.addIssue({ code: "custom", path: [], message: `Comment document exceeds the ${limits.maxSerializedBytes}-byte limit` });
+  }
+
+  const text = extractRichTextPlainText(document as RichTextDocument);
+  const renderedTextLength = Array.from(text).length;
+  if (renderedTextLength === 0 || !text.trim()) {
+    context.addIssue({ code: "custom", path: [], message: "Comment cannot be empty" });
+  } else if (renderedTextLength > limits.maxRenderedTextLength) {
+    context.addIssue({ code: "custom", path: [], message: `Comment cannot exceed ${limits.maxRenderedTextLength} characters` });
+  }
+
+  addMentionRestriction(document, context, true);
+  addImageRestriction(document, context);
+});
+
 export const projectRichTextDocumentSchema = createRichTextDocumentSchema("project");
 export const taskRichTextDocumentSchema = createRichTextDocumentSchema("task");
 
@@ -323,7 +361,7 @@ function extractBlockText(node: RichTextBlockNode): string {
     case "paragraph":
     case "heading":
       return (node.content ?? [])
-        .map((inline) => inline.type === "text" ? inline.text : "\n")
+        .map((inline) => inline.type === "text" ? inline.text : inline.type === "mention" ? `@${inline.attrs.label ?? inline.attrs.id}` : "\n")
         .join("");
     case "image":
       return node.attrs.alt ?? "";
@@ -337,6 +375,44 @@ function extractBlockText(node: RichTextBlockNode): string {
         .map((row) => row.content.map((cell) => cell.content.map(extractBlockText).join("\n")).join("\t"))
         .join("\n");
   }
+}
+
+function addMentionRestriction(
+  document: { content: RichTextBlockNode[] },
+  context: z.RefinementCtx,
+  allowMentions: boolean,
+) {
+  const visit = (node: RichTextBlockNode, path: (string | number)[]) => {
+    if (node.type === "paragraph" || node.type === "heading") {
+      (node.content ?? []).forEach((inline, index) => {
+        if (inline.type === "mention" && !allowMentions) {
+          context.addIssue({ code: "custom", path: [...path, "content", index], message: "Mentions are only supported in comments" });
+        }
+      });
+    } else if (node.type === "bulletList" || node.type === "orderedList") {
+      node.content.forEach((item, itemIndex) => item.content.forEach((child, childIndex) => visit(child, [...path, "content", itemIndex, "content", childIndex])));
+    } else if (node.type === "blockquote") {
+      node.content.forEach((child, index) => visit(child, [...path, "content", index]));
+    } else if (node.type === "table") {
+      node.content.forEach((row, rowIndex) => row.content.forEach((cell, cellIndex) => cell.content.forEach((child, childIndex) => visit(child, [...path, "content", rowIndex, "content", cellIndex, "content", childIndex]))));
+    }
+  };
+  document.content.forEach((node, index) => visit(node, ["content", index]));
+}
+
+function addImageRestriction(document: { content: RichTextBlockNode[] }, context: z.RefinementCtx) {
+  const visit = (node: RichTextBlockNode, path: (string | number)[]) => {
+    if (node.type === "image") {
+      context.addIssue({ code: "custom", path, message: "Images are not supported in comments" });
+    } else if (node.type === "bulletList" || node.type === "orderedList") {
+      node.content.forEach((item, itemIndex) => item.content.forEach((child, childIndex) => visit(child, [...path, "content", itemIndex, "content", childIndex])));
+    } else if (node.type === "blockquote") {
+      node.content.forEach((child, index) => visit(child, [...path, "content", index]));
+    } else if (node.type === "table") {
+      node.content.forEach((row, rowIndex) => row.content.forEach((cell, cellIndex) => cell.content.forEach((child, childIndex) => visit(child, [...path, "content", rowIndex, "content", cellIndex, "content", childIndex]))));
+    }
+  };
+  document.content.forEach((node, index) => visit(node, ["content", index]));
 }
 
 function hasMeaningfulContent(document: RichTextDocument): boolean {

@@ -5,80 +5,214 @@ import {
   CreateTaskCommentInput,
   UpdateTaskCommentInput,
 } from "../schema/taskComment.schema.js";
+import {
+  extractRichTextPlainText,
+  RichTextDocument,
+} from "../schema/rich-text.schema.js";
 import { getProjectAccess } from "./projectAccess.service.js";
+import { createNotificationsWithClient } from "./notification.service.js";
 
 type TaskCommentRecord = Awaited<
   ReturnType<typeof db.orm.public.TaskComment.all>
 >[number];
+type TransactionClient = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-type TaskCommentAuthor = {
+export type TaskCommentUserSummary = {
   id: number;
   name: string;
   email: string;
 };
 
-const attachCommentAuthors = async (comments: TaskCommentRecord[]) => {
-  const authorIds = [
-    ...new Set(
-      comments.flatMap((comment) =>
-        comment.authorId === null ? [] : [comment.authorId],
-      ),
-    ),
-  ];
+const getMentionIds = (document: RichTextDocument): number[] => {
+  const ids: number[] = [];
+  const visit = (block: RichTextDocument["content"][number]) => {
+    if (block.type === "paragraph" || block.type === "heading") {
+      for (const inline of block.content ?? []) {
+        if (inline.type === "mention") ids.push(inline.attrs.id);
+      }
+    } else if (block.type === "bulletList" || block.type === "orderedList") {
+      for (const item of block.content) item.content.forEach(visit);
+    } else if (block.type === "blockquote") {
+      block.content.forEach(visit);
+    } else if (block.type === "table") {
+      for (const row of block.content) {
+        for (const cell of row.content) cell.content.forEach(visit);
+      }
+    }
+  };
+  document.content.forEach(visit);
+  return [...new Set(ids)];
+};
 
-  if (authorIds.length === 0) {
-    return comments.map((comment) => ({ ...comment, author: null }));
+const setMentionLabels = (
+  document: RichTextDocument,
+  users: Map<number, TaskCommentUserSummary>,
+) => {
+  const visit = (block: RichTextDocument["content"][number]) => {
+    if (block.type === "paragraph" || block.type === "heading") {
+      for (const inline of block.content ?? []) {
+        if (inline.type === "mention") {
+          inline.attrs.label = users.get(inline.attrs.id)?.name ?? "Former member";
+        }
+      }
+    } else if (block.type === "bulletList" || block.type === "orderedList") {
+      for (const item of block.content) item.content.forEach(visit);
+    } else if (block.type === "blockquote") {
+      block.content.forEach(visit);
+    } else if (block.type === "table") {
+      for (const row of block.content) {
+        for (const cell of row.content) cell.content.forEach(visit);
+      }
+    }
+  };
+  document.content.forEach(visit);
+};
+
+const getCommentContent = async (
+  client: TransactionClient,
+  projectId: number,
+  projectOwnerId: number,
+  data: CreateTaskCommentInput | UpdateTaskCommentInput,
+) => {
+  if (!data.contentContent) {
+    return { content: data.content!.trim(), contentContent: null, mentionIds: [] as number[] };
   }
 
-  const users = await db.orm.public.User.select(
-    "id",
-    "name",
-    "email",
-    "status",
-  )
-    .where((user) => user.id.in(authorIds))
-    .all();
+  const document = data.contentContent as RichTextDocument;
+  const mentionIds = getMentionIds(document);
+  const users = mentionIds.length
+    ? await client.orm.public.User.select("id", "name", "email", "status")
+        .where((user) => user.id.in(mentionIds))
+        .all()
+    : [];
+  const activeUsers = users.filter((user) => user.status === "ACTIVE");
+  const activeUserById = new Map(
+    activeUsers.map(({ id, name, email }) => [id, { id, name, email }]),
+  );
 
-  const authors = new Map<number, TaskCommentAuthor>(
+  if (mentionIds.length) {
+    const memberships = await client.orm.public.ProjectMember.where({
+      projectId,
+      removedAt: null,
+    })
+      .where((member) => member.userId.in(mentionIds))
+      .all();
+    const eligibleIds = new Set([
+      projectOwnerId,
+      ...memberships.map((membership) => membership.userId),
+    ]);
+
+    if (mentionIds.some((id) => !eligibleIds.has(id) || !activeUserById.has(id))) {
+      throw new ApiError(
+        400,
+        "Mentions must reference an active project member or project owner",
+      );
+    }
+  }
+
+  setMentionLabels(document, activeUserById);
+  const content = extractRichTextPlainText(document).trim();
+  return { content, contentContent: document, mentionIds };
+};
+
+const createMentionNotifications = async (
+  tx: TransactionClient,
+  options: {
+    taskId: number;
+    projectId: number;
+    projectName: string;
+    taskTitle: string;
+    commentId: number;
+    authorId: number;
+    authorName: string;
+    content: string;
+    mentionIds: number[];
+  },
+) => {
+  const previewText = options.content.replace(/\s+/g, " ").trim();
+  const preview = Array.from(previewText).slice(0, 160).join("");
+  const message = `${options.projectName}: ${preview}${Array.from(previewText).length > 160 ? "…" : ""}`;
+
+  const userIds = options.mentionIds.filter((id) => id !== options.authorId);
+  if (!userIds.length) return;
+  await createNotificationsWithClient(tx, {
+    userIds,
+    type: "TASK_COMMENTED",
+    title: `${options.authorName} mentioned you in a comment on '${options.taskTitle}'`,
+    message,
+    taskId: options.taskId,
+    projectId: options.projectId,
+    commentId: options.commentId,
+  });
+};
+
+const attachCommentIdentities = async (comments: TaskCommentRecord[]) => {
+  const authorIds = comments.flatMap((comment) =>
+    comment.authorId === null ? [] : [comment.authorId],
+  );
+  const mentionIds = comments.flatMap((comment) =>
+    comment.contentContent === null
+      ? []
+      : getMentionIds(comment.contentContent as unknown as RichTextDocument),
+  );
+  const ids = [...new Set([...authorIds, ...mentionIds])];
+  const users = ids.length
+    ? await db.orm.public.User.select("id", "name", "email", "status")
+        .where((user) => user.id.in(ids))
+        .all()
+    : [];
+  const summaries = new Map<number, TaskCommentUserSummary>(
     users
       .filter((user) => user.status !== "DELETED")
       .map(({ id, name, email }) => [id, { id, name, email }]),
   );
 
-  return comments.map((comment) => ({
-    ...comment,
-    author:
-      comment.authorId === null ? null : (authors.get(comment.authorId) ?? null),
-  }));
+  return comments.map((comment) => {
+    const document = comment.contentContent
+      ? (comment.contentContent as unknown as RichTextDocument)
+      : null;
+    if (document) setMentionLabels(document, summaries);
+    const commentMentionIds = document ? getMentionIds(document) : [];
+
+    return {
+      ...comment,
+      contentContent: document,
+      author:
+        comment.authorId === null
+          ? null
+          : (summaries.get(comment.authorId) ?? null),
+      mentions: commentMentionIds.flatMap((id) => {
+        const summary = summaries.get(id);
+        return summary ? [summary] : [];
+      }),
+    };
+  });
 };
 
-export const getAccessibleTask = async (taskId: number, userId: number) => {
-  const task = await db.orm.public.Task.where({
-    id: taskId,
-  }).first();
+const getAccessibleTaskContext = async (taskId: number, userId: number) => {
+  const task = await db.orm.public.Task.where({ id: taskId }).first();
 
   if (!task || task.deletedAt !== null) {
     throw new ApiError(404, "Task not found");
   }
 
   const access = await getProjectAccess(task.projectId, userId);
-
-  if (!access) {
-    throw new ApiError(404, "Task not found");
-  }
-
-  return task;
+  if (!access) throw new ApiError(404, "Task not found");
+  return { task, access };
 };
+
+export const getAccessibleTask = async (taskId: number, userId: number) =>
+  (await getAccessibleTaskContext(taskId, userId)).task;
 
 export const getTaskComments = async (taskId: number, userId: number) => {
   await getAccessibleTask(taskId, userId);
-
   const comments = await db.orm.public.TaskComment.where({
     taskId,
     deletedAt: null,
-  }).all();
-
-  return attachCommentAuthors(comments);
+  })
+    .orderBy((comment) => comment.createdAt.asc())
+    .all();
+  return attachCommentIdentities(comments);
 };
 
 export const createTaskComment = async (
@@ -86,15 +220,16 @@ export const createTaskComment = async (
   data: CreateTaskCommentInput,
   userId: number,
 ) => {
-  await getAccessibleTask(taskId, userId);
+  const { task, access } = await getAccessibleTaskContext(taskId, userId);
 
   const comment = await db.transaction(async (tx) => {
-    const comment = await tx.orm.public.TaskComment.create({
+    const content = await getCommentContent(tx, access.project.id, access.project.ownerId, data);
+    const { mentionIds, ...persistedContent } = content;
+    const created = await tx.orm.public.TaskComment.create({
       taskId,
       authorId: userId,
-      content: data.content.trim(),
+      ...persistedContent,
     });
-
     await tx.orm.public.TaskActivity.create({
       taskId,
       actorId: userId,
@@ -102,101 +237,126 @@ export const createTaskComment = async (
       field: "content",
       description: "Added a comment",
     });
-
-    return comment;
+    const author = await tx.orm.public.User.where({ id: userId }).first();
+    if (author && mentionIds.length) {
+      await createMentionNotifications(tx, {
+        taskId,
+        projectId: access.project.id,
+        projectName: access.project.name,
+        taskTitle: task.title,
+        commentId: created.id,
+        authorId: userId,
+        authorName: author.name,
+        content: content.content,
+        mentionIds,
+      });
+    }
+    return created;
   });
 
-  return (await attachCommentAuthors([comment]))[0];
+  return (await attachCommentIdentities([comment]))[0];
 };
 
 export const updateTaskComment = async (
+  taskId: number,
   commentId: number,
   data: UpdateTaskCommentInput,
   userId: number,
 ) => {
   const comment = await db.orm.public.TaskComment.where({
     id: commentId,
+    taskId,
     deletedAt: null,
   }).first();
+  if (!comment) throw new ApiError(404, "Comment not found");
 
-  if (!comment) {
-    throw new ApiError(404, "Comment not found");
-  }
-
-  await getAccessibleTask(comment.taskId, userId);
-
+  const { task, access } = await getAccessibleTaskContext(taskId, userId);
   if (comment.authorId !== userId) {
     throw new ApiError(403, "You can only edit your own comments");
   }
 
-  const updatedComment = await db.transaction(async (tx) => {
-    const updatedComment = await tx.orm.public.TaskComment.where({
+  const updated = await db.transaction(async (tx) => {
+    const current = await tx.orm.public.TaskComment.where({
       id: commentId,
+      taskId,
       deletedAt: null,
+    }).first();
+    if (!current || current.updatedAt !== comment.updatedAt) return null;
+
+    const content = await getCommentContent(tx, access.project.id, access.project.ownerId, data);
+    const { mentionIds, ...persistedContent } = content;
+    const previousMentionIds = current.contentContent
+      ? getMentionIds(current.contentContent as unknown as RichTextDocument)
+      : [];
+    const newlyMentionedIds = mentionIds.filter((id) => !previousMentionIds.includes(id));
+    const result = await tx.orm.public.TaskComment.where({
+      id: commentId,
+      taskId,
+      deletedAt: null,
+      updatedAt: current.updatedAt,
     }).update({
-      content: data.content.trim(),
+      ...persistedContent,
       updatedAt: Temporal.Now.instant().toString(),
     });
-
-    if (!updatedComment) {
-      return null;
-    }
-
+    if (!result) return null;
     await tx.orm.public.TaskActivity.create({
-      taskId: comment.taskId,
+      taskId,
       actorId: userId,
       action: "COMMENT_UPDATED",
       field: "content",
       description: "Updated a comment",
     });
-
-    return updatedComment;
+    const author = await tx.orm.public.User.where({ id: userId }).first();
+    if (author && newlyMentionedIds.length) {
+      await createMentionNotifications(tx, {
+        taskId,
+        projectId: access.project.id,
+        projectName: access.project.name,
+        taskTitle: task.title,
+        commentId,
+        authorId: userId,
+        authorName: author.name,
+        content: content.content,
+        mentionIds: newlyMentionedIds,
+      });
+    }
+    return result;
   });
-
-  return updatedComment
-    ? (await attachCommentAuthors([updatedComment]))[0]
-    : null;
+  return updated ? (await attachCommentIdentities([updated]))[0] : null;
 };
 
-export const deleteTaskComment = async (commentId: number, userId: number) => {
+export const deleteTaskComment = async (
+  taskId: number,
+  commentId: number,
+  userId: number,
+) => {
   const comment = await db.orm.public.TaskComment.where({
     id: commentId,
+    taskId,
     deletedAt: null,
   }).first();
+  if (!comment) throw new ApiError(404, "Comment not found");
 
-  if (!comment) {
-    throw new ApiError(404, "Comment not found");
-  }
-
-  await getAccessibleTask(comment.taskId, userId);
-
-  if (comment.authorId !== userId) {
+  const { access } = await getAccessibleTaskContext(taskId, userId);
+  if (comment.authorId !== userId && access.role !== "OWNER") {
     throw new ApiError(403, "You can only delete your own comments");
   }
 
   return db.transaction(async (tx) => {
     const deletedAt = Temporal.Now.instant().toString();
-
-    const deletedComment = await tx.orm.public.TaskComment.where({
+    const deleted = await tx.orm.public.TaskComment.where({
       id: commentId,
+      taskId,
       deletedAt: null,
-    }).update({
-      deletedAt,
-      updatedAt: deletedAt,
-    });
-
-    if (!deletedComment) {
-      return null;
-    }
-
+    }).update({ deletedAt, updatedAt: deletedAt });
+    if (!deleted) return null;
     await tx.orm.public.TaskActivity.create({
-      taskId: comment.taskId,
+      taskId,
       actorId: userId,
       action: "COMMENT_DELETED",
       field: "content",
       description: "Deleted a comment",
     });
-
-    return deletedComment;
+    return deleted;
   });
 };

@@ -452,6 +452,13 @@
           },
           "Notification": {
             "fields": {
+              "commentId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -530,6 +537,22 @@
               }
             },
             "relations": {
+              "comment": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "commentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "TaskComment",
+                  "namespace": "public"
+                }
+              },
               "user": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -549,6 +572,9 @@
             },
             "storage": {
               "fields": {
+                "commentId": {
+                  "column": "commentId"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -2056,6 +2082,13 @@
                   "kind": "scalar"
                 }
               },
+              "contentContent": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -2109,6 +2142,21 @@
                   "namespace": "public"
                 }
               },
+              "notifications": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "commentId"
+                  ]
+                },
+                "to": {
+                  "model": "Notification",
+                  "namespace": "public"
+                }
+              },
               "task": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -2133,6 +2181,9 @@
                 },
                 "content": {
                   "column": "content"
+                },
+                "contentContent": {
+                  "column": "contentContent"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -2778,6 +2829,11 @@
                 }
               ],
               "columns": {
+                "commentId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-string@1",
                   "default": {
@@ -2864,9 +2920,34 @@
                     "namespaceId": "public",
                     "tableName": "user"
                   }
+                },
+                {
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "commentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notification"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "taskComment"
+                  }
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "commentId"
+                  ],
+                  "name": "notification_commentId_idx_b5a4f615",
+                  "prefix": "notification_commentId_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "createdAt"
@@ -2915,7 +2996,14 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "userId",
+                    "commentId"
+                  ]
+                }
+              ]
             },
             "project": {
               "columns": {
@@ -4331,6 +4419,11 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "contentContent": {
+                  "codecId": "pg/jsonb@1",
+                  "nativeType": "jsonb",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-string@1",
                   "default": {
@@ -4689,7 +4782,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ee21adc561c0634aefe0916851a14f398bc5776a8db8aec020f84b14607fedf7"
+    "storageHash": "2e87288e73e875b18996389ec22dcafb2c2eeb1a6fe11ab63bde0a6a98a27b32"
   },
   "execution": {
     "executionHash": "4f5b169da2781186fe20ac5d273958951da2da273e856be19d42cd02c7c540d9",

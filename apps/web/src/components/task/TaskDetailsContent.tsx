@@ -216,7 +216,7 @@ const TaskDetailsContent = ({ taskId }: TaskDetailsContentProps) => {
         </div>
       </div>
 
-      <TaskCommentsSection taskId={taskId} />
+      <TaskCommentsSection taskId={taskId} projectId={task.projectId} />
       <TaskActivitySection taskId={taskId} />
     </div>
   );

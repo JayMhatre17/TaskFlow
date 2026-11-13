@@ -16,6 +16,7 @@ export const useNotifications = (enabled = true) =>
     queryKey: notificationQueryKeys.all,
     queryFn: getNotifications,
     enabled,
+    refetchInterval: enabled ? 30_000 : false,
   });
 
 export const useUnreadNotificationCount = () =>

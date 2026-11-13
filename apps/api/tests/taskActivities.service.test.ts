@@ -221,12 +221,13 @@ describe("Task Activity Service", () => {
     );
 
     await updateTaskComment(
+      taskId,
       comment.id,
       { content: "Updated activity test comment" },
       ownerId,
     );
 
-    await deleteTaskComment(comment.id, ownerId);
+    await deleteTaskComment(taskId, comment.id, ownerId);
 
     const activities = await getTaskActivities(taskId, ownerId);
 

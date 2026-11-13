@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../src/prisma/db";
 import { createUser } from "../src/service/auth.service";
 import { Temporal } from "@js-temporal/polyfill";
+import type { RichTextDocument } from "../src/schema/rich-text.schema";
 import {
   createTaskComment,
   deleteTaskComment,
@@ -68,6 +69,21 @@ describe("Task Comment Service", () => {
       removedAt: null,
     });
   };
+
+  const mentionDocument = (...userIds: number[]): RichTextDocument => ({
+    version: 1,
+    type: "doc",
+    content: [{
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Please review " },
+        ...userIds.map((id) => ({
+          type: "mention" as const,
+          attrs: { id, label: `User ${id}`, mentionSuggestionChar: "@" as const },
+        })),
+      ],
+    }],
+  });
 
   const createFixture = async () => {
     const owner = await createTestUser("owner");
@@ -169,6 +185,7 @@ describe("Task Comment Service", () => {
     );
 
     const updated = await updateTaskComment(
+      task.id,
       comment.id,
       { content: "Updated content" },
       member.id,
@@ -189,6 +206,7 @@ describe("Task Comment Service", () => {
 
     await expect(
       updateTaskComment(
+        task.id,
         comment.id,
         { content: "Changed by member" },
         member.id,
@@ -211,7 +229,7 @@ describe("Task Comment Service", () => {
       member.id,
     );
 
-    const deleted = await deleteTaskComment(comment.id, member.id);
+    const deleted = await deleteTaskComment(task.id, comment.id, member.id);
 
     expect(deleted?.deletedAt).not.toBeNull();
 
@@ -233,7 +251,7 @@ describe("Task Comment Service", () => {
     );
 
     await expect(
-      deleteTaskComment(comment.id, member.id),
+      deleteTaskComment(task.id, comment.id, member.id),
     ).rejects.toMatchObject({
       statusCode: 403,
     });
@@ -260,7 +278,7 @@ describe("Task Comment Service", () => {
       owner.id,
     );
 
-    await deleteTaskComment(deleted.id, owner.id);
+    await deleteTaskComment(task.id, deleted.id, owner.id);
 
     const comments = await getTaskComments(task.id, owner.id);
 
@@ -277,10 +295,10 @@ describe("Task Comment Service", () => {
       owner.id,
     );
 
-    await deleteTaskComment(comment.id, owner.id);
+    await deleteTaskComment(task.id, comment.id, owner.id);
 
     await expect(
-      updateTaskComment(comment.id, { content: "Try editing" }, owner.id),
+      updateTaskComment(task.id, comment.id, { content: "Try editing" }, owner.id),
     ).rejects.toMatchObject({ statusCode: 404 });
   });
 
@@ -293,9 +311,9 @@ describe("Task Comment Service", () => {
       owner.id,
     );
 
-    await deleteTaskComment(comment.id, owner.id);
+    await deleteTaskComment(task.id, comment.id, owner.id);
 
-    await expect(deleteTaskComment(comment.id, owner.id)).rejects.toMatchObject(
+    await expect(deleteTaskComment(task.id, comment.id, owner.id)).rejects.toMatchObject(
       {
         statusCode: 404,
       },
@@ -320,5 +338,67 @@ describe("Task Comment Service", () => {
     await expect(getTaskComments(999999999, owner.id)).rejects.toMatchObject({
       statusCode: 404,
     });
+  });
+
+  it("notifies each newly mentioned active project member and excludes the author", async () => {
+    const { owner, member, outsider, project, task } = await createFixture();
+    await addProjectMember(project.id, owner.id, outsider.id);
+
+    const comment = await createTaskComment(task.id, {
+      contentContent: mentionDocument(owner.id, member.id, outsider.id, member.id),
+    }, owner.id);
+
+    const notifications = await db.orm.public.Notification.where({
+      commentId: comment.id,
+    }).all();
+    expect(notifications).toHaveLength(2);
+    expect(notifications.map((notification) => notification.userId).sort()).toEqual(
+      [member.id, outsider.id].sort(),
+    );
+    expect(notifications.every((notification) =>
+      notification.type === "TASK_COMMENTED" &&
+      notification.taskId === task.id &&
+      notification.projectId === project.id &&
+      notification.commentId === comment.id &&
+      !notification.isRead && notification.createdAt,
+    )).toBe(true);
+    expect(notifications[0].title).toContain(owner.name);
+    expect(notifications[0].message).toContain(project.name);
+  });
+
+  it("notifies only a newly added mention when a comment is edited", async () => {
+    const { owner, member, outsider, project, task } = await createFixture();
+    await addProjectMember(project.id, owner.id, outsider.id);
+    const comment = await createTaskComment(task.id, {
+      contentContent: mentionDocument(owner.id),
+    }, member.id);
+    const before = await db.orm.public.Notification.where({ commentId: comment.id }).all();
+    expect(before.map((item) => item.userId)).toEqual([owner.id]);
+
+    await updateTaskComment(task.id, comment.id, {
+      contentContent: mentionDocument(owner.id, outsider.id),
+    }, member.id);
+    const after = await db.orm.public.Notification.where({ commentId: comment.id }).all();
+    expect(after).toHaveLength(2);
+    expect(after.map((item) => item.userId).sort()).toEqual([owner.id, outsider.id].sort());
+  });
+
+  it("does not duplicate notifications for unchanged mentions or notify removed mentions", async () => {
+    const { owner, member, outsider, project, task } = await createFixture();
+    await addProjectMember(project.id, owner.id, outsider.id);
+    const comment = await createTaskComment(task.id, {
+      contentContent: mentionDocument(owner.id, outsider.id),
+    }, member.id);
+
+    await updateTaskComment(task.id, comment.id, {
+      contentContent: mentionDocument(owner.id, outsider.id),
+    }, member.id);
+    await updateTaskComment(task.id, comment.id, {
+      contentContent: mentionDocument(owner.id),
+    }, member.id);
+
+    const notifications = await db.orm.public.Notification.where({ commentId: comment.id }).all();
+    expect(notifications).toHaveLength(2);
+    expect(notifications.map((item) => item.userId).sort()).toEqual([owner.id, outsider.id].sort());
   });
 });

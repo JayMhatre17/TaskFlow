@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Popover,
   PopoverContent,
@@ -16,6 +17,28 @@ import {
   useNotifications,
   useUnreadNotificationCount,
 } from "@/hooks/queries/useNotifications";
+
+const formatRelativeTime = (timestamp: string) => {
+  const date = new Date(timestamp);
+  const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+  if (!Number.isFinite(seconds)) return "";
+  const formatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  const units: Array<[number, Intl.RelativeTimeFormatUnit]> = [
+    [60, "second"],
+    [60, "minute"],
+    [24, "hour"],
+    [7, "day"],
+    [4.345, "week"],
+    [12, "month"],
+    [Number.POSITIVE_INFINITY, "year"],
+  ];
+  let value = seconds;
+  for (const [limit, unit] of units) {
+    if (Math.abs(value) < limit) return formatter.format(Math.round(value), unit);
+    value /= limit;
+  }
+  return formatter.format(Math.round(value), "year");
+};
 
 const NotificationPopover = () => {
   const [open, setOpen] = useState(false);
@@ -48,7 +71,7 @@ const NotificationPopover = () => {
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent className="w-80">
+      <PopoverContent className="w-[min(24rem,calc(100vw-2rem))]">
         <PopoverHeader>
           <div className="flex items-center justify-between gap-2">
             <PopoverTitle>Notifications</PopoverTitle>
@@ -83,13 +106,29 @@ const NotificationPopover = () => {
             {notificationsQuery.data.notifications.map((notification) => (
               <li
                 key={notification.id}
-                className={`flex items-start gap-3 py-3 ${notification.isRead ? "" : "bg-primary/10"}`}
+                className={`flex items-start gap-2 rounded-md px-2 py-3 ${notification.isRead ? "" : "bg-primary/10"}`}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{notification.title}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {notification.message}
-                  </p>
+                  {notification.taskId ? (
+                    <Link
+                      href={`/tasks/${notification.taskId}`}
+                      className="block rounded-sm text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => {
+                        if (!notification.isRead) markRead.mutate(notification.id);
+                      }}
+                    >
+                      <p className="break-words text-sm font-medium">{notification.title}</p>
+                      <p className="mt-1 break-words text-sm text-muted-foreground">{notification.message}</p>
+                    </Link>
+                  ) : (
+                    <>
+                      <p className="break-words text-sm font-medium">{notification.title}</p>
+                      <p className="mt-1 break-words text-sm text-muted-foreground">{notification.message}</p>
+                    </>
+                  )}
+                  <time dateTime={notification.createdAt} className="mt-1 block text-xs text-muted-foreground">
+                    {formatRelativeTime(notification.createdAt)}
+                  </time>
                 </div>
                 {!notification.isRead && (
                   <Button

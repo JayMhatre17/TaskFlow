@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'ee21adc561c0634aefe0916851a14f398bc5776a8db8aec020f84b14607fedf7'>;
+  StorageHashBase<'2e87288e73e875b18996389ec22dcafb2c2eeb1a6fe11ab63bde0a6a98a27b32'>;
 export type ExecutionHash =
   ExecutionHashBase<'4f5b169da2781186fe20ac5d273958951da2da273e856be19d42cd02c7c540d9'>;
 export type ProfileHash =
@@ -279,6 +279,7 @@ export type FieldOutputTypes = {
       readonly message: CodecTypes['pg/text@1']['output'];
       readonly taskId: CodecTypes['pg/int4@1']['output'] | null;
       readonly projectId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly commentId: CodecTypes['pg/int4@1']['output'] | null;
       readonly isRead: CodecTypes['pg/bool@1']['output'];
       readonly readAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -401,6 +402,7 @@ export type FieldOutputTypes = {
       readonly taskId: CodecTypes['pg/int4@1']['output'];
       readonly authorId: CodecTypes['pg/int4@1']['output'] | null;
       readonly content: CodecTypes['pg/text@1']['output'];
+      readonly contentContent: CodecTypes['pg/jsonb@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly deletedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
@@ -462,6 +464,7 @@ export type FieldInputTypes = {
       readonly message: CodecTypes['pg/text@1']['input'];
       readonly taskId: CodecTypes['pg/int4@1']['input'] | null;
       readonly projectId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly commentId: CodecTypes['pg/int4@1']['input'] | null;
       readonly isRead: CodecTypes['pg/bool@1']['input'];
       readonly readAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
@@ -584,6 +587,7 @@ export type FieldInputTypes = {
       readonly taskId: CodecTypes['pg/int4@1']['input'];
       readonly authorId: CodecTypes['pg/int4@1']['input'] | null;
       readonly content: CodecTypes['pg/text@1']['input'];
+      readonly contentContent: CodecTypes['pg/jsonb@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly deletedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
@@ -626,6 +630,7 @@ export type StorageColumnTypes = {
       readonly userId: CodecTypes['pg/int4@1']['output'];
     };
     readonly notification: {
+      readonly commentId: CodecTypes['pg/int4@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly isRead: CodecTypes['pg/bool@1']['output'];
@@ -765,6 +770,7 @@ export type StorageColumnTypes = {
     readonly taskComment: {
       readonly authorId: CodecTypes['pg/int4@1']['output'] | null;
       readonly content: CodecTypes['pg/text@1']['output'];
+      readonly contentContent: CodecTypes['pg/jsonb@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly deletedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
       readonly id: CodecTypes['pg/int4@1']['output'];
@@ -809,6 +815,7 @@ export type StorageColumnInputTypes = {
       readonly userId: CodecTypes['pg/int4@1']['input'];
     };
     readonly notification: {
+      readonly commentId: CodecTypes['pg/int4@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly isRead: CodecTypes['pg/bool@1']['input'];
@@ -948,6 +955,7 @@ export type StorageColumnInputTypes = {
     readonly taskComment: {
       readonly authorId: CodecTypes['pg/int4@1']['input'] | null;
       readonly content: CodecTypes['pg/text@1']['input'];
+      readonly contentContent: CodecTypes['pg/jsonb@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly deletedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
       readonly id: CodecTypes['pg/int4@1']['input'];
@@ -1204,12 +1212,14 @@ export namespace Models {
     taskId: CodecTypes['pg/int4@1']['output'];
     authorId: CodecTypes['pg/int4@1']['output'] | null;
     content: CodecTypes['pg/text@1']['output'];
+    contentContent: CodecTypes['pg/jsonb@1']['output'] | null;
     createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
     deletedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
     author: public_User | null;
+    notifications: public_Notification[];
     task: public_Task;
-    readonly [RelationKeys]?: 'author' | 'task';
+    readonly [RelationKeys]?: 'author' | 'notifications' | 'task';
   };
   export type public_Notification = {
     id: CodecTypes['pg/int4@1']['output'];
@@ -1231,11 +1241,13 @@ export namespace Models {
     message: CodecTypes['pg/text@1']['output'];
     taskId: CodecTypes['pg/int4@1']['output'] | null;
     projectId: CodecTypes['pg/int4@1']['output'] | null;
+    commentId: CodecTypes['pg/int4@1']['output'] | null;
     isRead: CodecTypes['pg/bool@1']['output'];
     readAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
     createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    comment: public_TaskComment | null;
     user: public_User;
-    readonly [RelationKeys]?: 'user';
+    readonly [RelationKeys]?: 'comment' | 'user';
   };
   export type public_ProjectInvitation = {
     id: CodecTypes['pg/int4@1']['output'];
@@ -1438,6 +1450,11 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: true;
                 };
+                readonly commentId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
                 readonly isRead: {
                   readonly nativeType: 'bool';
                   readonly codecId: 'pg/bool@1';
@@ -1460,7 +1477,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['userId', 'commentId'] }];
               indexes: readonly [
                 {
                   readonly name: 'notification_userId_isRead_createdAt_idx_33778255';
@@ -1478,6 +1495,12 @@ type ContractBase = Omit<
                   readonly name: 'notification_projectId_idx_a96e4d92';
                   readonly prefix: 'notification_projectId_idx';
                   readonly columns: readonly ['projectId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'notification_commentId_idx_b5a4f615';
+                  readonly prefix: 'notification_commentId_idx';
+                  readonly columns: readonly ['commentId'];
                   readonly unique: false;
                 },
                 {
@@ -1503,6 +1526,18 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notification';
+                    readonly columns: readonly ['commentId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'taskComment';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -2593,6 +2628,11 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                 };
+                readonly contentContent: {
+                  readonly nativeType: 'jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                };
                 readonly createdAt: {
                   readonly nativeType: 'timestamptz';
                   readonly codecId: 'pg/timestamptz-string@1';
@@ -3002,6 +3042,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly commentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly isRead: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
@@ -3022,6 +3066,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly comment: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'TaskComment';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['commentId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly user: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -3043,6 +3099,7 @@ type ContractBase = Omit<
                 readonly message: { readonly column: 'message' };
                 readonly taskId: { readonly column: 'taskId' };
                 readonly projectId: { readonly column: 'projectId' };
+                readonly commentId: { readonly column: 'commentId' };
                 readonly isRead: { readonly column: 'isRead' };
                 readonly readAt: { readonly column: 'readAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
@@ -3972,6 +4029,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly contentContent: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -4004,6 +4065,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly notifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['commentId'];
+                };
+              };
               readonly task: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
                 readonly cardinality: 'N:1';
@@ -4022,6 +4094,7 @@ type ContractBase = Omit<
                 readonly taskId: { readonly column: 'taskId' };
                 readonly authorId: { readonly column: 'authorId' };
                 readonly content: { readonly column: 'content' };
+                readonly contentContent: { readonly column: 'contentContent' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly deletedAt: { readonly column: 'deletedAt' };

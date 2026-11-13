@@ -22,6 +22,7 @@ export type Notification = {
   message: string;
   taskId: number | null;
   projectId: number | null;
+  commentId: number | null;
   isRead: boolean;
   readAt: string | null;
   createdAt: string;

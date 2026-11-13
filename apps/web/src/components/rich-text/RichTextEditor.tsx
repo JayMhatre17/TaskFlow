@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Extensions } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import {
   AlignCenter,
@@ -39,7 +40,13 @@ type RichTextEditorProps = {
   onChange: (content: RichTextDocument | null) => void;
   disabled?: boolean;
   label?: string;
+  extraExtensions?: Extensions;
+  placeholder?: string;
+  showImageNote?: boolean;
+  clearLabel?: string;
 };
+
+const noExtraExtensions: Extensions = [];
 
 const hasUnsupportedTablePaste = (html: string) => {
   if (!html.toLowerCase().includes("<table")) return false;
@@ -61,14 +68,22 @@ const RichTextEditor = ({
   onChange,
   disabled = false,
   label = "Description editor",
+  extraExtensions = noExtraExtensions,
+  placeholder = "Write a description...",
+  showImageNote = true,
+  clearLabel = "Clear description",
 }: RichTextEditorProps) => {
   const [revision, setRevision] = useState(0);
   const [linkPanelOpen, setLinkPanelOpen] = useState(false);
   const [linkHref, setLinkHref] = useState("");
   const selectionRef = useRef({ from: 1, to: 1 });
   const editorContent = useMemo(() => toEditorJson(initialContent), [initialContent]);
+  const extensions = useMemo(
+    () => [...richTextExtensions, ...extraExtensions],
+    [extraExtensions],
+  );
   const editor = useEditor({
-    extensions: richTextExtensions,
+    extensions,
     content: editorContent,
     immediatelyRender: false,
     editorProps: {
@@ -328,7 +343,7 @@ const RichTextEditor = ({
         {group("History and description", <>
           {toolbarButton("Undo", <Undo2 className="size-4" />, false, toggle(() => editor?.chain().focus().undo().run()), !editor || disabled || !editor.can().undo())}
           {toolbarButton("Redo", <Redo2 className="size-4" />, false, toggle(() => editor?.chain().focus().redo().run()), !editor || disabled || !editor.can().redo())}
-          {toolbarButton("Clear description", <Eraser className="size-4" />, false, (event) => {
+          {toolbarButton(clearLabel, <Eraser className="size-4" />, false, (event) => {
             event.preventDefault();
             if (disabled) return;
             editor?.commands.clearContent();
@@ -368,13 +383,15 @@ const RichTextEditor = ({
         <EditorContent editor={editor} />
         {editor?.isEmpty && (
           <span className="pointer-events-none absolute left-5 top-4 text-[0.9375rem] leading-7 text-muted-foreground">
-            Write a description...
+            {placeholder}
           </span>
         )}
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">
-        Image uploads are not available yet. Existing HTTPS image embeds remain visible.
-      </p>
+      {showImageNote && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          Image uploads are not available yet. Existing HTTPS image embeds remain visible.
+        </p>
+      )}
     </div>
   );
 };

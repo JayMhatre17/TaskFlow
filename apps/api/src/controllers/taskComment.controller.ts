@@ -63,11 +63,14 @@ export const updateTaskCommentController = async (
   next: NextFunction,
 ) => {
   try {
+    const taskId = parsePositiveId(req.params.taskId, "task ID");
     const commentId = parsePositiveId(req.params.commentId, "comment ID");
 
     const data = updateTaskCommentSchema.parse(req.body);
 
-    const comment = await updateTaskComment(commentId, data, req.user!.id);
+    const comment = await updateTaskComment(taskId, commentId, data, req.user!.id);
+
+    if (!comment) throw new ApiError(404, "Comment not found");
 
     return res.status(200).json({ comment });
   } catch (error) {
@@ -81,9 +84,12 @@ export const deleteTaskCommentController = async (
   next: NextFunction,
 ) => {
   try {
+    const taskId = parsePositiveId(req.params.taskId, "task ID");
     const commentId = parsePositiveId(req.params.commentId, "comment ID");
 
-    await deleteTaskComment(commentId, req.user!.id);
+    const deleted = await deleteTaskComment(taskId, commentId, req.user!.id);
+
+    if (!deleted) throw new ApiError(404, "Comment not found");
 
     return res.status(204).send();
   } catch (error) {

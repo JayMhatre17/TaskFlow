@@ -484,11 +484,14 @@ model TaskComment {
   )
 
   content String
+  contentContent Jsonb?
 
   createdAt TimestamptzString @default(now())
   updatedAt TimestamptzString @default(now())
 
   deletedAt TimestamptzString?
+
+  notifications Notification[] @relation("NotificationComment")
 
   @@index([taskId, createdAt])
   @@index([authorId])
@@ -529,6 +532,14 @@ model Notification {
   // Optional references to related resources
   taskId    Int?
   projectId Int?
+  commentId Int?
+
+  comment TaskComment? @relation(
+    "NotificationComment",
+    fields: [commentId],
+    references: [id],
+    onDelete: SetNull
+  )
 
   // Notification state
   isRead Boolean @default(false)
@@ -539,6 +550,8 @@ model Notification {
   @@index([userId, isRead, createdAt])
   @@index([taskId])
   @@index([projectId])
+  @@index([commentId])
+  @@unique([userId, commentId])
   @@index([createdAt])
 }
 

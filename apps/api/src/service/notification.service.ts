@@ -21,6 +21,7 @@ type CreateNotificationInput = {
   message: string;
   taskId?: number | null;
   projectId?: number | null;
+  commentId?: number | null;
 };
 
 export const createNotification = async (data: CreateNotificationInput) => {
@@ -54,6 +55,7 @@ export const createNotification = async (data: CreateNotificationInput) => {
     message: data.message,
     taskId: data.taskId ?? null,
     projectId: data.projectId ?? null,
+    commentId: data.commentId ?? null,
   });
 };
 
@@ -169,6 +171,14 @@ export const createNotificationWithClient = async (
     }
   }
 
+  if (data.commentId != null) {
+    const comment = await tx.orm.public.TaskComment.where({
+      id: data.commentId,
+      ...(data.taskId == null ? {} : { taskId: data.taskId }),
+    }).first();
+    if (!comment) throw new ApiError(404, "Notification comment not found");
+  }
+
   return tx.orm.public.Notification.create({
     userId: data.userId,
     type: data.type,
@@ -176,5 +186,52 @@ export const createNotificationWithClient = async (
     message: data.message,
     taskId: data.taskId ?? null,
     projectId: data.projectId ?? null,
+    commentId: data.commentId ?? null,
   });
+};
+
+export const createNotificationsWithClient = async (
+  tx: any,
+  data: Omit<CreateNotificationInput, "userId"> & { userIds: number[] },
+) => {
+  const userIds = [...new Set(data.userIds)];
+  if (!userIds.length) return [];
+
+  const users = await tx.orm.public.User.where((user: any) => user.id.in(userIds)).all();
+  if (users.length !== userIds.length || users.some((user: any) => user.status !== "ACTIVE")) {
+    throw new ApiError(400, "Notification recipient is not eligible");
+  }
+
+  if (data.taskId != null) {
+    const task = await tx.orm.public.Task.where({ id: data.taskId }).first();
+    if (!task || (data.projectId != null && task.projectId !== data.projectId)) {
+      throw new ApiError(404, "Notification task not found");
+    }
+  }
+
+  if (data.projectId != null && !(await tx.orm.public.Project.where({ id: data.projectId }).first())) {
+    throw new ApiError(404, "Notification project not found");
+  }
+
+  if (data.commentId != null) {
+    const comment = await tx.orm.public.TaskComment.where({
+      id: data.commentId,
+      ...(data.taskId == null ? {} : { taskId: data.taskId }),
+    }).first();
+    if (!comment) throw new ApiError(404, "Notification comment not found");
+  }
+
+  const notifications = [];
+  for (const userId of userIds) {
+    notifications.push(await tx.orm.public.Notification.create({
+      userId,
+      type: data.type,
+      title: data.title,
+      message: data.message,
+      taskId: data.taskId ?? null,
+      projectId: data.projectId ?? null,
+      commentId: data.commentId ?? null,
+    }));
+  }
+  return notifications;
 };

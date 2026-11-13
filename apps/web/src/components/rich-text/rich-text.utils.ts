@@ -87,7 +87,9 @@ function hasMeaningfulContent(node: RichTextBlockNode): boolean {
     case "paragraph":
     case "heading":
       return (node.content ?? []).some(
-        (inline) => inline.type === "text" && inline.text.trim().length > 0,
+        (inline) =>
+          (inline.type === "text" && inline.text.trim().length > 0) ||
+          inline.type === "mention",
       );
     case "bulletList":
     case "orderedList":

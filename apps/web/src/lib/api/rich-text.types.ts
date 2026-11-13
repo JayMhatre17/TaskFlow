@@ -24,7 +24,12 @@ export type RichTextMark =
 
 export type RichTextInlineNode =
   | { type: "text"; text: string; marks?: RichTextMark[] }
-  | { type: "hardBreak" };
+  | { type: "hardBreak" }
+  | {
+      type: "mention";
+      attrs: { id: number; label?: string | null; mentionSuggestionChar?: "@" };
+      marks?: RichTextMark[];
+    };
 
 export type RichTextParagraphNode = {
   type: "paragraph";

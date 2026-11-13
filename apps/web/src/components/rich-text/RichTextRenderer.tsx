@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import type { Extensions } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { RichTextDocument } from "@/lib/api/rich-text.types";
 import { sanitizeRichTextDocument, toEditorJson } from "./rich-text.utils";
@@ -10,12 +11,19 @@ import { richTextContentClassName } from "./rich-text.styles";
 type RichTextRendererProps = {
   content: RichTextDocument;
   label?: string;
+  extraExtensions?: Extensions;
 };
 
-const RichTextRenderer = ({ content, label = "Description" }: RichTextRendererProps) => {
+const noExtraExtensions: Extensions = [];
+
+const RichTextRenderer = ({ content, label = "Description", extraExtensions = noExtraExtensions }: RichTextRendererProps) => {
   const safeContent = useMemo(() => sanitizeRichTextDocument(content), [content]);
+  const extensions = useMemo(
+    () => [...richTextExtensions, ...extraExtensions],
+    [extraExtensions],
+  );
   const editor = useEditor({
-    extensions: richTextExtensions,
+    extensions,
     content: toEditorJson(safeContent),
     editable: false,
     immediatelyRender: false,

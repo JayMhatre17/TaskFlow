@@ -133,7 +133,7 @@ const attachProjectOwner = async <T extends { ownerId: number }>(project: T) => 
   return {
     ...project,
     owner:
-      owner && owner.status !== "DELETED"
+      owner && owner.status === "ACTIVE"
         ? { id: owner.id, name: owner.name, email: owner.email }
         : null,
   };

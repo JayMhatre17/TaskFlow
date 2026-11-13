@@ -1,0 +1,44 @@
+[
+  {
+    "id": "column.public.taskComment.contentContent",
+    "label": "Add column \"contentContent\" to \"taskComment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "contentContent",
+        "table": "taskComment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"contentContent\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "taskComment",
+          "contentContent"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"contentContent\"",
+        "sql": "ALTER TABLE \"public\".\"taskComment\" ADD COLUMN \"contentContent\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"contentContent\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "taskComment",
+          "contentContent"
+        ]
+      }
+    ]
+  }
+]

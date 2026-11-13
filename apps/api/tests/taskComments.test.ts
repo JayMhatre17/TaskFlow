@@ -12,6 +12,12 @@ import {
   updateTaskComment,
 } from "../src/service/taskComment.service";
 
+const richComment = (...content: unknown[]) => ({
+  version: 1,
+  type: "doc",
+  content,
+});
+
 describe("Task Comment API", () => {
   const userIds: number[] = [];
   const projectIds: number[] = [];
@@ -177,6 +183,103 @@ describe("Task Comment API", () => {
     ]);
   });
 
+  it("creates structured comments with eligible mentions and safe mention summaries", async () => {
+    const { owner, member, task } = await createFixture();
+    const response = await owner.api.post(`/api/tasks/${task.id}/comments`).send({
+      contentContent: richComment({
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Please review " },
+          { type: "mention", attrs: { id: member.user.id, label: "Untrusted label", mentionSuggestionChar: "@" } },
+          { type: "text", text: " with " },
+          { type: "mention", attrs: { id: owner.user.id } },
+        ],
+      }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.comment.content).toBe(`Please review @${member.user.name} with @${owner.user.name}`);
+    expect(response.body.comment.contentContent.content[0].content[1].attrs).toMatchObject({
+      id: member.user.id,
+      label: member.user.name,
+    });
+    expect(response.body.comment.mentions).toEqual([
+      { id: member.user.id, name: member.user.name, email: member.user.email },
+      { id: owner.user.id, name: owner.user.name, email: owner.user.email },
+    ]);
+    expect(JSON.stringify(response.body.comment)).not.toContain("tokenHash");
+  });
+
+  it("preserves structured mentions when an author edits a comment", async () => {
+    const { owner, member, task } = await createFixture();
+    const mentionDocument = richComment({
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Review " },
+        { type: "mention", attrs: { id: member.user.id } },
+      ],
+    });
+    const created = await owner.api.post(`/api/tasks/${task.id}/comments`).send({
+      contentContent: mentionDocument,
+    });
+    expect(created.status).toBe(201);
+
+    const updated = await owner.api
+      .patch(`/api/tasks/${task.id}/comments/${created.body.comment.id}`)
+      .send({ contentContent: mentionDocument });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.comment.contentContent.content[0].content[1].attrs.id).toBe(member.user.id);
+    expect(updated.body.comment.mentions).toEqual([{
+      id: member.user.id,
+      name: member.user.name,
+      email: member.user.email,
+    }]);
+  });
+
+  it("rejects mentions of users outside the project", async () => {
+    const { owner, outsider, task } = await createFixture();
+    const response = await owner.api.post(`/api/tasks/${task.id}/comments`).send({
+      contentContent: richComment({
+        type: "paragraph",
+        content: [{ type: "mention", attrs: { id: outsider.user.id } }],
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/active project member or project owner/i);
+  });
+
+  it("rejects mentions of removed project members", async () => {
+    const { owner, member, project, task } = await createFixture();
+    await db.orm.public.ProjectMember.where({ projectId: project.id, userId: member.user.id }).update({
+      removedAt: Temporal.Now.instant().toString(),
+    });
+
+    const response = await owner.api.post(`/api/tasks/${task.id}/comments`).send({
+      contentContent: richComment({
+        type: "paragraph",
+        content: [{ type: "mention", attrs: { id: member.user.id } }],
+      }),
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects mentions of inactive project members", async () => {
+    const { owner, member, task } = await createFixture();
+    await db.orm.public.User.where({ id: member.user.id }).update({ status: "DEACTIVATED" });
+    try {
+      const response = await owner.api.post(`/api/tasks/${task.id}/comments`).send({
+        contentContent: richComment({
+          type: "paragraph",
+          content: [{ type: "mention", attrs: { id: member.user.id } }],
+        }),
+      });
+      expect(response.status).toBe(400);
+    } finally {
+      await db.orm.public.User.where({ id: member.user.id }).update({ status: "ACTIVE" });
+    }
+  });
+
   it("returns no identity details for a deleted comment author", async () => {
     const { owner, member, task } = await createFixture();
     await createTaskComment(
@@ -301,6 +404,19 @@ describe("Task Comment API", () => {
     expect(response.status).toBe(403);
   });
 
+  it("allows the project owner to moderate a member's comment", async () => {
+    const { owner, member, task } = await createFixture();
+    const created = await member.api
+      .post(`/api/tasks/${task.id}/comments`)
+      .send({ content: "Needs moderation" });
+    expect(created.status).toBe(201);
+
+    const response = await owner.api.delete(
+      `/api/tasks/${task.id}/comments/${created.body.comment.id}`,
+    );
+    expect(response.status).toBe(204);
+  });
+
   it("should not return deleted comments", async () => {
     const { owner, task } = await createFixture();
 
@@ -368,6 +484,7 @@ describe("Task Comment API", () => {
     );
 
     const updated = await updateTaskComment(
+      task.id,
       comment.id,
       { content: "Edited comment" },
       member.user.id,
@@ -396,7 +513,7 @@ describe("Task Comment API", () => {
       member.user.id,
     );
 
-    await deleteTaskComment(comment.id, member.user.id);
+    await deleteTaskComment(task.id, comment.id, member.user.id);
 
     const activities = await db.orm.public.TaskActivity.where({
       taskId: task.id,

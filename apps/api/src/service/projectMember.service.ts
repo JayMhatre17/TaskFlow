@@ -65,7 +65,7 @@ export const getProjectMembers = async (projectId: number, userId: number) => {
 
   return members.map((member) => {
     const user = usersById.get(member.userId);
-    const identityAvailable = user && user.status !== "DELETED";
+    const identityAvailable = user && user.status === "ACTIVE";
 
     return {
       userId: member.userId,

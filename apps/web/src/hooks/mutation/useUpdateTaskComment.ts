@@ -19,6 +19,7 @@ export const useUpdateTaskComment = () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: taskCommentQueryKeys.list(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskActivityQueryKeys.list(taskId) }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
         queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all }),
         queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount }),
       ]);

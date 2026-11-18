@@ -1756,6 +1756,17 @@ describe("Task API", () => {
       name: member.name,
       email: member.email,
     });
+    const assignmentActivity = await db.orm.public.TaskActivity.where({
+      taskId: task.id,
+      action: "UPDATED",
+      field: "assignee",
+    }).first();
+    expect(assignmentActivity).toMatchObject({
+      actorId: owner.id,
+      oldValue: null,
+      newValue: member.name,
+      description: `Assigned task to ${member.name}`,
+    });
 
     const detailResponse = await authenticatedRequestWithSession(ownerSession.id)
       .get(`/api/tasks/${task.id}`);
@@ -2067,6 +2078,11 @@ describe("Task API", () => {
       const notifications = await db.orm.public.Notification.where({
         taskId: task.id,
       }).all();
+      const assignmentActivities = await db.orm.public.TaskActivity.where({
+        taskId: task.id,
+        action: "UPDATED",
+        field: "assignee",
+      }).all();
 
       expect(successfulRequests).toHaveLength(1);
       expect(rejectedRequests).toHaveLength(1);
@@ -2083,6 +2099,7 @@ describe("Task API", () => {
       }
       expect(history[history.length - 1].newAssigneeId).toBe(finalTask?.assigneeId);
       expect(notifications).toHaveLength(successfulRequests.length);
+      expect(assignmentActivities).toHaveLength(successfulRequests.length);
       expect(notifications.map((notification) => notification.userId)).toEqual(
         history.map((entry) => entry.newAssigneeId),
       );
@@ -2405,6 +2422,17 @@ describe("Task API", () => {
     expect(history[0].newAssigneeId).toBeNull();
     expect(history[0].performedById).toBe(owner.id);
     expect(history[0].reason).toBe("No longer assigned");
+    const unassignmentActivity = await db.orm.public.TaskActivity.where({
+      taskId: task.id,
+      action: "UPDATED",
+      field: "assignee",
+    }).first();
+    expect(unassignmentActivity).toMatchObject({
+      actorId: owner.id,
+      oldValue: member.name,
+      newValue: null,
+      description: `Removed ${member.name} as assignee`,
+    });
   });
 
   it("should reject assignment when the requester is not a project member", async () => {
@@ -2572,9 +2600,14 @@ describe("Task API", () => {
       userId: member.id,
       type: "TASK_ASSIGNED",
     }).all();
+    const activities = await db.orm.public.TaskActivity.where({
+      taskId: task.id,
+      field: "assignee",
+    }).all();
 
     expect(history).toHaveLength(0);
     expect(notifications).toHaveLength(0);
+    expect(activities).toHaveLength(0);
   });
 
   it("should reject assignment to a soft-deleted task", async () => {

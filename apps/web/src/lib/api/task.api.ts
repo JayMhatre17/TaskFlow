@@ -4,6 +4,7 @@ import type { DescriptionInput, RichTextDocument } from "./rich-text.types";
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "COMPLETED";
 
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+export type DashboardTaskFilter = "myTasks" | "overdue" | "dueToday" | "completedThisMonth";
 
 export type TaskAssigneeSummary = {
   id: number;
@@ -86,9 +87,19 @@ export type TaskComment = {
   content: string;
   contentContent: RichTextDocument | null;
   mentions: TaskUserIdentity[];
+  attachments: TaskCommentAttachment[];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+};
+
+export type TaskCommentAttachment = {
+  id: number;
+  commentId: number;
+  originalFilename: string;
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
+  sizeBytes: number;
+  createdAt: string;
 };
 
 export type TaskCommentsResponse = {
@@ -134,7 +145,14 @@ export type TaskActivity = {
 
 export type TaskActivitiesResponse = {
   activities: TaskActivity[];
+  pagination: {
+    limit: number;
+    hasMore: boolean;
+    nextCursor: string | null;
+  };
 };
+
+export const TASK_ACTIVITY_PAGE_SIZE = 50;
 export type UpdateTaskInput = Partial<TaskFieldsInput> & DescriptionInput;
 
 export type AssignTaskInput = {
@@ -161,6 +179,7 @@ export const getTasks = (
   projectId?: string,
   sortBy?: string,
   sortOrder?: string,
+  dashboardFilter?: DashboardTaskFilter,
 ) => {
   return apiRequest<TaskListResponse>({
     method: "GET",
@@ -174,6 +193,7 @@ export const getTasks = (
       projectId,
       sortBy,
       sortOrder,
+      dashboardFilter,
     },
   });
 };
@@ -244,10 +264,54 @@ export const deleteTaskComment = (taskId: number, commentId: number) =>
     path: `/api/tasks/${taskId}/comments/${commentId}`,
   });
 
-export const getTaskActivities = (taskId: number) =>
+export type TaskCommentAttachmentsResponse = {
+  attachments: TaskCommentAttachment[];
+};
+
+export const uploadTaskCommentAttachments = (
+  taskId: number,
+  commentId: number,
+  files: File[],
+) => {
+  const formData = new FormData();
+  files.forEach((file) => formData.append("images", file, file.name));
+  return apiRequest<TaskCommentAttachmentsResponse>({
+    method: "POST",
+    path: `/api/tasks/${taskId}/comments/${commentId}/attachments`,
+    body: formData,
+  });
+};
+
+export const getTaskCommentAttachmentImage = (
+  taskId: number,
+  commentId: number,
+  attachmentId: number,
+) =>
+  apiRequest<Blob>({
+    method: "GET",
+    path: `/api/tasks/${taskId}/comments/${commentId}/attachments/${attachmentId}`,
+    responseType: "blob",
+  });
+
+export const deleteTaskCommentAttachment = (
+  taskId: number,
+  commentId: number,
+  attachmentId: number,
+) =>
+  apiRequest<void>({
+    method: "DELETE",
+    path: `/api/tasks/${taskId}/comments/${commentId}/attachments/${attachmentId}`,
+  });
+
+export const getTaskActivities = (
+  taskId: number,
+  cursor?: string,
+  limit = TASK_ACTIVITY_PAGE_SIZE,
+) =>
   apiRequest<TaskActivitiesResponse>({
     method: "GET",
     path: `/api/tasks/${taskId}/activities`,
+    params: { cursor, limit },
   });
 
 //delete task

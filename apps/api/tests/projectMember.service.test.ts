@@ -123,6 +123,17 @@ describe("ProjectMember service", () => {
       action: "UNASSIGNED",
       reason: "Project member removed",
     });
+    const memberRemovalActivity = await db.orm.public.TaskActivity.where({
+      taskId: assignedTask.id,
+      field: "assignee",
+    }).first();
+    expect(memberRemovalActivity).toMatchObject({
+      actorId: owner.id,
+      action: "UPDATED",
+      oldValue: memberUser.name,
+      newValue: null,
+      description: `Removed ${memberUser.name} as assignee after project access was removed`,
+    });
 
     const otherMemberTaskAfterRemoval = await db.orm.public.Task.where({
       id: otherAssignedTask.id,
@@ -293,6 +304,12 @@ describe("ProjectMember service", () => {
     ).toHaveLength(0);
     expect(
       await db.orm.public.TaskAssignmentHistory.where({ taskId: task.id }).all(),
+    ).toHaveLength(0);
+    expect(
+      await db.orm.public.TaskActivity.where({
+        taskId: task.id,
+        field: "assignee",
+      }).all(),
     ).toHaveLength(0);
   });
 

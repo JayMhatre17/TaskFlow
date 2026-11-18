@@ -11,6 +11,10 @@ import {
 } from "../schema/rich-text.schema.js";
 import { getProjectAccess } from "./projectAccess.service.js";
 import { createNotificationsWithClient } from "./notification.service.js";
+import {
+  removeCommentAttachmentFiles,
+  restoreCommentAttachmentFiles,
+} from "./taskCommentAttachment.service.js";
 
 type TaskCommentRecord = Awaited<
   ReturnType<typeof db.orm.public.TaskComment.all>
@@ -147,6 +151,7 @@ const createMentionNotifications = async (
 };
 
 const attachCommentIdentities = async (comments: TaskCommentRecord[]) => {
+  const commentIds = comments.map((comment) => comment.id);
   const authorIds = comments.flatMap((comment) =>
     comment.authorId === null ? [] : [comment.authorId],
   );
@@ -166,6 +171,17 @@ const attachCommentIdentities = async (comments: TaskCommentRecord[]) => {
       .filter((user) => user.status !== "DELETED")
       .map(({ id, name, email }) => [id, { id, name, email }]),
   );
+  const attachments = commentIds.length
+    ? await db.orm.public.TaskCommentAttachment.where((attachment) =>
+        attachment.commentId.in(commentIds),
+      ).orderBy((attachment) => attachment.createdAt.asc()).all()
+    : [];
+  const attachmentsByComment = new Map<number, typeof attachments>();
+  for (const attachment of attachments) {
+    const current = attachmentsByComment.get(attachment.commentId) ?? [];
+    current.push(attachment);
+    attachmentsByComment.set(attachment.commentId, current);
+  }
 
   return comments.map((comment) => {
     const document = comment.contentContent
@@ -185,6 +201,9 @@ const attachCommentIdentities = async (comments: TaskCommentRecord[]) => {
         const summary = summaries.get(id);
         return summary ? [summary] : [];
       }),
+      attachments: (attachmentsByComment.get(comment.id) ?? []).map(
+        ({ storageKey: _storageKey, ...attachment }) => attachment,
+      ),
     };
   });
 };
@@ -285,6 +304,13 @@ export const updateTaskComment = async (
 
     const content = await getCommentContent(tx, access.project.id, access.project.ownerId, data);
     const { mentionIds, ...persistedContent } = content;
+    if (
+      current.content === persistedContent.content &&
+      JSON.stringify(current.contentContent ?? null) ===
+        JSON.stringify(persistedContent.contentContent ?? null)
+    ) {
+      return current;
+    }
     const previousMentionIds = current.contentContent
       ? getMentionIds(current.contentContent as unknown as RichTextDocument)
       : [];
@@ -342,21 +368,46 @@ export const deleteTaskComment = async (
     throw new ApiError(403, "You can only delete your own comments");
   }
 
-  return db.transaction(async (tx) => {
-    const deletedAt = Temporal.Now.instant().toString();
-    const deleted = await tx.orm.public.TaskComment.where({
-      id: commentId,
-      taskId,
-      deletedAt: null,
-    }).update({ deletedAt, updatedAt: deletedAt });
-    if (!deleted) return null;
-    await tx.orm.public.TaskActivity.create({
-      taskId,
-      actorId: userId,
-      action: "COMMENT_DELETED",
-      field: "content",
-      description: "Deleted a comment",
+  const cleanup = await removeCommentAttachmentFiles(commentId);
+  try {
+    const deleted = await db.transaction(async (tx) => {
+      const deletedAt = Temporal.Now.instant().toString();
+      const deleted = await tx.orm.public.TaskComment.where({
+        id: commentId,
+        taskId,
+        deletedAt: null,
+      }).update({ deletedAt, updatedAt: deletedAt });
+      if (!deleted) return null;
+      await tx.orm.public.TaskCommentAttachment.where({ commentId }).deleteAll();
+      if (cleanup.attachments.length > 0) {
+        await tx.orm.public.TaskActivity.create({
+          taskId,
+          actorId: userId,
+          action: "UPDATED",
+          field: "attachments",
+          description: `Removed ${cleanup.attachments.length} image${cleanup.attachments.length === 1 ? "" : "s"} with a deleted comment`,
+        });
+      }
+      await tx.orm.public.TaskActivity.create({
+        taskId,
+        actorId: userId,
+        action: "COMMENT_DELETED",
+        field: "content",
+        description: "Deleted a comment",
+      });
+      return deleted;
     });
+    if (!deleted) {
+      const remainingAttachments = await db.orm.public.TaskCommentAttachment.where({
+        commentId,
+      }).all();
+      if (remainingAttachments.length) {
+        await restoreCommentAttachmentFiles(cleanup.snapshots);
+      }
+    }
     return deleted;
-  });
+  } catch (error) {
+    await restoreCommentAttachmentFiles(cleanup.snapshots);
+    throw error;
+  }
 };

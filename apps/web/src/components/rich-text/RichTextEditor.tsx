@@ -44,6 +44,8 @@ type RichTextEditorProps = {
   placeholder?: string;
   showImageNote?: boolean;
   clearLabel?: string;
+  onImageFiles?: (files: File[]) => void;
+  imageActionDisabled?: boolean;
 };
 
 const noExtraExtensions: Extensions = [];
@@ -72,11 +74,19 @@ const RichTextEditor = ({
   placeholder = "Write a description...",
   showImageNote = true,
   clearLabel = "Clear description",
+  onImageFiles,
+  imageActionDisabled = false,
 }: RichTextEditorProps) => {
   const [revision, setRevision] = useState(0);
   const [linkPanelOpen, setLinkPanelOpen] = useState(false);
   const [linkHref, setLinkHref] = useState("");
   const selectionRef = useRef({ from: 1, to: 1 });
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const onImageFilesRef = useRef(onImageFiles);
+  const [isImageDragActive, setIsImageDragActive] = useState(false);
+  useEffect(() => {
+    onImageFilesRef.current = onImageFiles;
+  }, [onImageFiles]);
   const editorContent = useMemo(() => toEditorJson(initialContent), [initialContent]);
   const extensions = useMemo(
     () => [...richTextExtensions, ...extraExtensions],
@@ -94,20 +104,40 @@ const RichTextEditor = ({
         "aria-multiline": "true",
         "data-rich-text-editor": "true",
       },
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         const html = event.clipboardData?.getData("text/html") ?? "";
-        const hasImageFile = Array.from(event.clipboardData?.items ?? []).some(
-          (item) => item.type.startsWith("image/"),
-        );
+        const imageFiles = Array.from(event.clipboardData?.items ?? [])
+          .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+          .map((item) => item.getAsFile())
+          .filter((file): file is File => file !== null);
+        if (imageFiles.length && onImageFilesRef.current) {
+          onImageFilesRef.current(imageFiles);
+          const plainText = event.clipboardData?.getData("text/plain") ?? "";
+          if (plainText) {
+            view.dispatch(view.state.tr.insertText(plainText));
+          }
+          return true;
+        }
+        const hasImageFile = imageFiles.length > 0;
         return hasImageFile || /<img\b/i.test(html) || hasUnsupportedTablePaste(html);
       },
       handleDrop: (_view, event) => {
         const html = event.dataTransfer?.getData("text/html") ?? "";
-        const hasImageFile = Array.from(event.dataTransfer?.files ?? []).some(
-          (file) => file.type.startsWith("image/"),
+        const imageFiles = Array.from(event.dataTransfer?.files ?? []).filter(
+          (file) =>
+            file.type.startsWith("image/") ||
+            /\.(?:jpe?g|png|webp)$/i.test(file.name),
         );
+        if (imageFiles.length && onImageFilesRef.current) {
+          event.preventDefault();
+          onImageFilesRef.current(imageFiles);
+          setIsImageDragActive(false);
+          return true;
+        }
+        const hasImageFile = imageFiles.length > 0;
         const blocked = hasImageFile || /<img\b/i.test(html) || hasUnsupportedTablePaste(html);
         if (blocked) event.preventDefault();
+        setIsImageDragActive(false);
         return blocked;
       },
     },
@@ -319,18 +349,51 @@ const RichTextEditor = ({
         {divider}
         {group("Insert and table controls", <>
           {toolbarButton("Insert table", <Table2 className="size-4" />, false, toggle(() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()))}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
-            disabled
-            title="Image uploads will be available when managed storage is added"
-            aria-label="Image upload unavailable"
-          >
-            <ImagePlus className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Image unavailable</span>
-          </Button>
+          {onImageFiles ? (
+            <>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                multiple
+                className="sr-only"
+                aria-label="Choose comment images"
+                disabled={disabled || imageActionDisabled}
+                onChange={(event) => {
+                  const files = Array.from(event.currentTarget.files ?? []);
+                  if (files.length) onImageFilesRef.current?.(files);
+                  event.currentTarget.value = "";
+                }}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
+                disabled={!editor || disabled || imageActionDisabled}
+                title="Attach JPEG, PNG, or WebP images (up to 5 MiB each)"
+                aria-label="Attach images"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => imageInputRef.current?.click()}
+              >
+                <ImagePlus className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Attach images</span>
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
+              disabled
+              title="Image uploads are not available in this editor"
+              aria-label="Image upload unavailable"
+            >
+              <ImagePlus className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Image unavailable</span>
+            </Button>
+          )}
           {editor?.isActive("table") && <>
             {toolbarButton("Add row", <Plus className="size-4" />, false, toggle(() => editor.chain().focus().addRowAfter().run()))}
             {toolbarButton("Delete row", <Minus className="size-4" />, false, toggle(() => editor.chain().focus().deleteRow().run()))}
@@ -379,8 +442,30 @@ const RichTextEditor = ({
         </div>
       )}
 
-      <div className="relative min-w-0 overflow-x-auto rounded-xl border border-border/80 bg-background shadow-sm transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+      <div
+        className={`relative min-w-0 overflow-x-auto rounded-xl border border-border/80 bg-background shadow-sm transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 ${isImageDragActive ? "border-primary bg-primary/5 ring-2 ring-primary/30" : ""}`}
+        onDragEnter={(event) => {
+          if (Array.from(event.dataTransfer.types).includes("Files")) {
+            setIsImageDragActive(true);
+          }
+        }}
+        onDragOver={(event) => {
+          if (Array.from(event.dataTransfer.types).includes("Files")) {
+            event.preventDefault();
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setIsImageDragActive(false);
+          }
+        }}
+      >
         <EditorContent editor={editor} />
+        {isImageDragActive && onImageFiles && (
+          <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-background/90 text-sm font-medium text-primary">
+            Drop images to attach
+          </div>
+        )}
         {editor?.isEmpty && (
           <span className="pointer-events-none absolute left-5 top-4 text-[0.9375rem] leading-7 text-muted-foreground">
             {placeholder}

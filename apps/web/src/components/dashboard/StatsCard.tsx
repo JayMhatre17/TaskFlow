@@ -17,12 +17,12 @@ const StatsCard = ({
   href,
 }: StatCardProps) => {
   const content = (
-    <div className="min-w-0 rounded-xl border bg-card p-5">
+    <div className="min-w-0 rounded-xl border bg-card p-4 transition-colors group-hover:border-primary/40 group-hover:bg-muted/20 sm:p-5">
       <div className="flex items-center justify-between">
         <p className="min-w-0 break-words text-sm text-muted-foreground">{label}</p>
 
         {Icon && (
-          <Icon size={20} className="text-muted-foreground" aria-hidden="true" />
+          <Icon size={20} className="text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
         )}
       </div>
 
@@ -37,7 +37,7 @@ const StatsCard = ({
   return href ? (
     <Link
       href={href}
-      className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       aria-label={`${label}: ${value}. View matching records.`}
     >
       {content}

@@ -7,6 +7,7 @@ import LoadingState from "../states/LoadingState";
 import TaskFilters from "./TaskFilters";
 import TasksTable, { SortBy } from "./TasksTable";
 import { useSearchParams } from "next/navigation";
+import type { DashboardTaskFilter } from "@/lib/api/task.api";
 
 const TasksContent = () => {
   const searchParams = useSearchParams();
@@ -17,6 +18,7 @@ const TasksContent = () => {
   const status = searchParams.get("status") ?? undefined;
   const priority = searchParams.get("priority") ?? undefined;
   const projectId = searchParams.get("projectId") ?? undefined;
+  const dashboardFilter = searchParams.get("dashboardFilter") as DashboardTaskFilter | null;
 
   const sortBy = (searchParams.get("sortBy") as SortBy) ?? "createdAt";
 
@@ -38,6 +40,7 @@ const TasksContent = () => {
     projectId,
     sortBy,
     sortOrder,
+    dashboardFilter ?? undefined,
   );
 
   return (

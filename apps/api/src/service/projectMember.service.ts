@@ -193,6 +193,10 @@ export const removeProjectMember = async (
       projectId,
       assigneeId: userId,
     }).all();
+    const removedUser = assignedTasks.length
+      ? await tx.orm.public.User.where({ id: userId }).first()
+      : null;
+    const removedUserName = removedUser?.name.trim() || "a project member";
 
     for (const task of assignedTasks) {
       const unassignedTask = await tx.orm.public.Task.where({
@@ -214,6 +218,15 @@ export const removeProjectMember = async (
         performedById: removedById,
         action: "UNASSIGNED",
         reason: "Project member removed",
+      });
+      await tx.orm.public.TaskActivity.create({
+        taskId: task.id,
+        actorId: removedById,
+        action: "UPDATED",
+        field: "assignee",
+        oldValue: removedUser?.name ?? null,
+        newValue: null,
+        description: `Removed ${removedUserName} as assignee after project access was removed`,
       });
     }
 

@@ -17,6 +17,13 @@ import {
   getTaskCommentsController,
   updateTaskCommentController,
 } from "../controllers/taskComment.controller.js";
+import {
+  authorizeCommentAttachmentAccess,
+  createTaskCommentAttachmentsController,
+  deleteTaskCommentAttachmentController,
+  getTaskCommentAttachmentController,
+} from "../controllers/taskCommentAttachment.controller.js";
+import { uploadCommentImages } from "../middlewares/comment-image-upload.middleware.js";
 
 const router = Router();
 
@@ -32,6 +39,25 @@ router.patch("/:taskId/assignment", assignTaskController);
 router.get("/:taskId/comments", getTaskCommentsController);
 
 router.post("/:taskId/comments", createTaskCommentController);
+
+router.post(
+  "/:taskId/comments/:commentId/attachments",
+  authorizeCommentAttachmentAccess,
+  uploadCommentImages,
+  createTaskCommentAttachmentsController,
+);
+
+router.get(
+  "/:taskId/comments/:commentId/attachments/:attachmentId",
+  authorizeCommentAttachmentAccess,
+  getTaskCommentAttachmentController,
+);
+
+router.delete(
+  "/:taskId/comments/:commentId/attachments/:attachmentId",
+  authorizeCommentAttachmentAccess,
+  deleteTaskCommentAttachmentController,
+);
 
 router.patch("/:taskId/comments/:commentId", updateTaskCommentController);
 

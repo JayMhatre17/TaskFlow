@@ -492,10 +492,28 @@ model TaskComment {
   deletedAt TimestamptzString?
 
   notifications Notification[] @relation("NotificationComment")
+  attachments   TaskCommentAttachment[]
 
   @@index([taskId, createdAt])
   @@index([authorId])
   @@index([deletedAt])
+}
+
+model TaskCommentAttachment {
+  id               Int         @id @default(autoincrement())
+  commentId        Int
+  storageKey       String      @unique
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  createdAt        TimestamptzString @default(now())
+
+  comment TaskComment @relation(
+    fields: [commentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
 }
 
 enum NotificationType {

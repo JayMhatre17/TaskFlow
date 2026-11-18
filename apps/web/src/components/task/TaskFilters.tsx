@@ -24,6 +24,12 @@ const priorityOptions = [
   { value: "HIGH", label: "High" },
   { value: "URGENT", label: "Urgent" },
 ];
+const dashboardFilterLabels: Record<string, string> = {
+  myTasks: "My Tasks",
+  overdue: "Overdue Tasks",
+  dueToday: "Due Today",
+  completedThisMonth: "Completed This Month",
+};
 type FilterKey = "status" | "priority" | "projectId";
 type TaskFiltersProps = {
   onRefresh: () => void;
@@ -67,6 +73,7 @@ const TaskFilters = ({ isRefreshing, onRefresh }: TaskFiltersProps) => {
     params.delete("status");
     params.delete("priority");
     params.delete("projectId");
+    params.delete("dashboardFilter");
 
     params.set("page", "1");
 
@@ -74,8 +81,15 @@ const TaskFilters = ({ isRefreshing, onRefresh }: TaskFiltersProps) => {
 
     router.push(`${pathname}?${params.toString()}`);
   };
+  const activeDashboardFilter = searchParams.get("dashboardFilter");
   return (
-    <div className="flex flex-col gap-3 sm:flex-row">
+    <div className="flex flex-col gap-3">
+      {activeDashboardFilter && dashboardFilterLabels[activeDashboardFilter] && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          Dashboard filter: <span className="font-medium text-foreground">{dashboardFilterLabels[activeDashboardFilter]}</span>
+        </p>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row">
       <div className="relative flex-1 ">
         <div className="flex">
           <Input
@@ -172,6 +186,7 @@ const TaskFilters = ({ isRefreshing, onRefresh }: TaskFiltersProps) => {
       >
         {isRefreshing ? "Refreshing..." : "Refresh"}
       </Button>
+      </div>
     </div>
   );
 };

@@ -127,6 +127,10 @@ export const taskQuerySchema = z.object({
 
   projectId: z.coerce.number().int().positive().optional(),
 
+  dashboardFilter: z
+    .enum(["myTasks", "overdue", "dueToday", "completedThisMonth"])
+    .optional(),
+
   sortBy: z
     .enum(["title", "status", "priority", "dueDate", "createdAt", "updatedAt"])
     .default("createdAt"),

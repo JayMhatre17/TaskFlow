@@ -1,4 +1,4 @@
-import axios, { AxiosRequestConfig } from "axios";
+import axios, { AxiosHeaders, AxiosRequestConfig } from "axios";
 
 type ApiRequestOptions = {
   method?: "POST" | "GET" | "PUT" | "DELETE" | "PATCH";
@@ -6,6 +6,7 @@ type ApiRequestOptions = {
   params?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
   headers?: AxiosRequestConfig["headers"];
+  responseType?: AxiosRequestConfig["responseType"];
 };
 type ApiErrorResponse = {
   message?: string;
@@ -47,14 +48,24 @@ export async function apiRequest<T>({
   params,
   body,
   headers,
+  responseType,
 }: ApiRequestOptions): Promise<T> {
   try {
+    const requestHeaders = AxiosHeaders.from(
+      headers as unknown as AxiosHeaders | undefined,
+    );
+    if (typeof FormData !== "undefined" && body instanceof FormData) {
+      // Let Axios/the browser provide the multipart boundary. The shared
+      // client defaults to JSON, which must not be applied to FormData.
+      requestHeaders.set("Content-Type", false);
+    }
     const response = await apiClient.request<T>({
       method,
       url: path,
       params,
       data: body,
-      headers,
+      headers: requestHeaders,
+      responseType,
     });
     return response.data;
   } catch (error) {

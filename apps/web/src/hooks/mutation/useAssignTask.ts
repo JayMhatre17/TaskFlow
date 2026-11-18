@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { assignTask, type AssignTaskInput } from "@/lib/api/task.api";
 import { projectTaskOverviewQueryKeys } from "@/hooks/queries/useProjectTaskOverview";
+import { taskActivityQueryKeys } from "@/hooks/queries/useTaskActivities";
 
 type AssignTaskMutationInput = AssignTaskInput & {
   taskId: number;
@@ -26,6 +27,7 @@ export const useAssignTask = () => {
     onSuccess: async (_result, { taskId, projectId }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["task", taskId] }),
+        queryClient.invalidateQueries({ queryKey: taskActivityQueryKeys.list(taskId) }),
         queryClient.invalidateQueries({ queryKey: ["tasks"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
         queryClient.invalidateQueries({

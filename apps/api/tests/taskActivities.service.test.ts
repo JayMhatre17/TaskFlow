@@ -144,7 +144,7 @@ describe("Task Activity Service", () => {
   });
 
   it("allows the project owner to retrieve task activities", async () => {
-    const activities = await getTaskActivities(taskId, ownerId);
+    const { activities } = await getTaskActivities(taskId, ownerId);
 
     expect(activities).toHaveLength(2);
     expect(activities.map((activity) => activity.action)).toContain("CREATED");
@@ -154,7 +154,7 @@ describe("Task Activity Service", () => {
   });
 
   it("allows an active project member to retrieve task activities", async () => {
-    const activities = await getTaskActivities(taskId, memberId);
+    const { activities } = await getTaskActivities(taskId, memberId);
 
     expect(activities).toHaveLength(2);
   });
@@ -166,7 +166,7 @@ describe("Task Activity Service", () => {
   });
 
   it("returns activities newest first", async () => {
-    const activities = await getTaskActivities(taskId, ownerId);
+    const { activities } = await getTaskActivities(taskId, ownerId);
 
     expect(activities[0].action).toBe("STATUS_CHANGED");
     expect(activities[1].action).toBe("CREATED");
@@ -229,7 +229,7 @@ describe("Task Activity Service", () => {
 
     await deleteTaskComment(taskId, comment.id, ownerId);
 
-    const activities = await getTaskActivities(taskId, ownerId);
+    const { activities } = await getTaskActivities(taskId, ownerId);
 
     const commentActions = activities
       .filter((activity) =>
@@ -243,5 +243,30 @@ describe("Task Activity Service", () => {
     expect(commentActions).toContain("COMMENT_ADDED");
     expect(commentActions).toContain("COMMENT_UPDATED");
     expect(commentActions).toContain("COMMENT_DELETED");
+  });
+
+  it("does not record comment activity when a retry leaves content unchanged", async () => {
+    const comment = await createTaskComment(
+      taskId,
+      { content: "Unchanged activity comment" },
+      ownerId,
+    );
+    const before = await db.orm.public.TaskActivity.where({
+      taskId,
+      action: "COMMENT_UPDATED",
+    }).all();
+
+    await updateTaskComment(
+      taskId,
+      comment.id,
+      { content: "Unchanged activity comment" },
+      ownerId,
+    );
+
+    const after = await db.orm.public.TaskActivity.where({
+      taskId,
+      action: "COMMENT_UPDATED",
+    }).all();
+    expect(after).toHaveLength(before.length);
   });
 });

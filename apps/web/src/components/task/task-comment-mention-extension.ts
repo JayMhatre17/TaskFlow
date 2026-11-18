@@ -31,30 +31,37 @@ const UserMention = Mention as unknown as TiptapNode<
   MentionOptions<MentionableUser, MentionableUser>
 >;
 
-const getMentionLabel = (node: { attrs: Record<string, unknown> }) =>
-  String(node.attrs.label ?? node.attrs.id ?? "Former member");
+const getMentionLabel = (
+  node: { attrs: Record<string, unknown> },
+  currentUserId?: number,
+) => {
+  if (currentUserId !== undefined && node.attrs.id === currentUserId) return "You";
+  return String(node.attrs.label ?? node.attrs.id ?? "Former member");
+};
 
-export const taskCommentMentionRenderer = UserMention.configure({
-  HTMLAttributes: { class: mentionClasses },
-  renderText: ({ node }) => `@${getMentionLabel(node)}`,
-  renderHTML: ({ node }) => [
-    "span",
-    { class: mentionClasses, "data-type": "mention" },
-    `@${getMentionLabel(node)}`,
-  ],
-  suggestion: { items: () => [] },
-});
-
-export const createTaskCommentMentionExtension = (
-  store: MentionCandidateStore,
-) =>
+export const createTaskCommentMentionRenderer = (currentUserId?: number) =>
   UserMention.configure({
     HTMLAttributes: { class: mentionClasses },
-    renderText: ({ node }) => `@${getMentionLabel(node)}`,
+    renderText: ({ node }) => `@${getMentionLabel(node, currentUserId)}`,
     renderHTML: ({ node }) => [
       "span",
       { class: mentionClasses, "data-type": "mention" },
-      `@${getMentionLabel(node)}`,
+      `@${getMentionLabel(node, currentUserId)}`,
+    ],
+    suggestion: { items: () => [] },
+  });
+
+export const createTaskCommentMentionExtension = (
+  store: MentionCandidateStore,
+  currentUserId?: number,
+) =>
+  UserMention.configure({
+    HTMLAttributes: { class: mentionClasses },
+    renderText: ({ node }) => `@${getMentionLabel(node, currentUserId)}`,
+    renderHTML: ({ node }) => [
+      "span",
+      { class: mentionClasses, "data-type": "mention" },
+      `@${getMentionLabel(node, currentUserId)}`,
     ],
     suggestion: {
       char: "@",

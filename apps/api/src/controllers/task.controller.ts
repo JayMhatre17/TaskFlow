@@ -21,6 +21,7 @@ import {
 } from "../schema/task.schema.js";
 import { ApiError } from "../errors/api.error.js";
 import { parsePositiveId } from "./taskComment.controller.js";
+import { taskActivityQuerySchema } from "../schema/taskActivity.schema.js";
 
 export const getDeletedTasksController = async (
   req: Request,
@@ -276,11 +277,18 @@ export const getTaskActivitiesController = async (
     const id = parsePositiveId(req.params.id, "task ID");
 
     const userId = req.user!.id;
+    const query = taskActivityQuerySchema.parse(req.query);
 
-    const activities = await getTaskActivities(id, userId);
+    const result = await getTaskActivities(id, userId, query);
 
-    return res.status(200).json({ activities });
+    return res.status(200).json(result);
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        message: "Invalid query parameters",
+        errors: error.flatten().fieldErrors,
+      });
+    }
     return next(error);
   }
 };

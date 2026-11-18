@@ -104,13 +104,13 @@ describe("Task Activity Service", () => {
         }
     });
     it("allows the project owner to retrieve task activities", async () => {
-        const activities = await getTaskActivities(taskId, ownerId);
+        const { activities } = await getTaskActivities(taskId, ownerId);
         expect(activities).toHaveLength(2);
         expect(activities.map((activity) => activity.action)).toContain("CREATED");
         expect(activities.map((activity) => activity.action)).toContain("STATUS_CHANGED");
     });
     it("allows an active project member to retrieve task activities", async () => {
-        const activities = await getTaskActivities(taskId, memberId);
+        const { activities } = await getTaskActivities(taskId, memberId);
         expect(activities).toHaveLength(2);
     });
     it("denies a non-member access to task activities", async () => {
@@ -119,7 +119,7 @@ describe("Task Activity Service", () => {
         });
     });
     it("returns activities newest first", async () => {
-        const activities = await getTaskActivities(taskId, ownerId);
+        const { activities } = await getTaskActivities(taskId, ownerId);
         expect(activities[0].action).toBe("STATUS_CHANGED");
         expect(activities[1].action).toBe("CREATED");
         expect(Temporal.Instant.compare(Temporal.Instant.from(activities[0].createdAt), Temporal.Instant.from(activities[1].createdAt))).toBeGreaterThan(0);

@@ -202,6 +202,51 @@ describe("Task Activity API", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("returns bounded cursor pages in chronological order without overlapping entries", async () => {
+    const firstPage = await ownerApi
+      .get(`/api/tasks/${taskId}/activities`)
+      .query({ limit: 1 });
+    const secondPage = await ownerApi
+      .get(`/api/tasks/${taskId}/activities`)
+      .query({ limit: 1, cursor: firstPage.body.pagination.nextCursor });
+
+    expect(firstPage.status).toBe(200);
+    expect(firstPage.body.activities).toHaveLength(1);
+    expect(firstPage.body.pagination).toMatchObject({
+      limit: 1,
+      hasMore: true,
+    });
+    expect(firstPage.body.pagination.nextCursor).toEqual(expect.any(String));
+    expect(secondPage.status).toBe(200);
+    expect(secondPage.body.activities).toHaveLength(1);
+    expect(secondPage.body.pagination).toMatchObject({
+      limit: 1,
+      hasMore: false,
+      nextCursor: null,
+    });
+    expect(firstPage.body.activities[0].id).not.toBe(secondPage.body.activities[0].id);
+    expect(firstPage.body.activities[0].action).toBe("STATUS_CHANGED");
+    expect(secondPage.body.activities[0].action).toBe("CREATED");
+  });
+
+  it("rejects invalid activity pagination parameters", async () => {
+    const response = await ownerApi
+      .get(`/api/tasks/${taskId}/activities`)
+      .query({ cursor: "not a cursor", limit: 101 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe("Invalid query parameters");
+  });
+
+  it("rejects a malformed but syntactically valid cursor", async () => {
+    const response = await ownerApi
+      .get(`/api/tasks/${taskId}/activities`)
+      .query({ cursor: Buffer.from("not-json").toString("base64url") });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe("Invalid activity cursor");
+  });
+
   it("returns safe actor identity and hides deleted actors", async () => {
     const response = await ownerApi.get(`/api/tasks/${taskId}/activities`);
     expect(response.status).toBe(200);

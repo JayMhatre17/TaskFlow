@@ -6,7 +6,7 @@ import {
   TaskQueryInput,
   UpdateTaskInput,
 } from "../schema/task.schema.js";
-import { or } from "@prisma/orm-postgres/orm-client";
+import { and, or } from "@prisma/orm-postgres/orm-client";
 import { applyTaskSorting } from "./tasks/taskQuery.utils.js";
 import {
   getTaskPriorityLabel,
@@ -17,6 +17,8 @@ import {
 import { ApiError } from "../errors/api.error.js";
 import { getProjectAccess } from "./projectAccess.service.js";
 import { createNotificationWithClient } from "./notification.service.js";
+import type { TaskActivityQuery } from "../schema/taskActivity.schema.js";
+import { getDashboardDateWindow } from "../utils/dashboard-date.js";
 type Task = Awaited<ReturnType<typeof db.orm.public.Task.first>>;
 
 type TaskRecord = NonNullable<Task>;
@@ -99,6 +101,44 @@ export const getTasks = async (query: TaskQueryInput, userId: number) => {
     taskQuery = taskQuery.where({
       projectId: query.projectId,
     });
+  }
+  if (query.dashboardFilter) {
+    taskQuery = taskQuery.where({ assigneeId: userId });
+    const dateWindow = getDashboardDateWindow();
+
+    if (query.dashboardFilter === "overdue" || query.dashboardFilter === "dueToday") {
+      taskQuery = taskQuery.where((task) =>
+        or(
+          task.status.eq(TASK_STATUS.TODO),
+          task.status.eq(TASK_STATUS.IN_PROGRESS),
+          task.status.eq(TASK_STATUS.IN_REVIEW),
+        ),
+      );
+      taskQuery = taskQuery.where((task) =>
+        query.dashboardFilter === "overdue"
+          ? task.dueDate.lt(dateWindow.dueTodayStart)
+          : and(
+              task.dueDate.gte(dateWindow.dueTodayStart),
+              task.dueDate.lt(dateWindow.dueTomorrowStart),
+            ),
+      );
+    } else if (query.dashboardFilter === "completedThisMonth") {
+      taskQuery = taskQuery.where({ status: TASK_STATUS.COMPLETED });
+      const completedEvents = await db.orm.public.TaskActivity
+        .where({ action: "STATUS_CHANGED", field: "status", newValue: "COMPLETED" })
+        .where((activity) =>
+          and(
+            activity.createdAt.gte(dateWindow.monthStartInstant.toString()),
+            activity.createdAt.lt(dateWindow.nextMonthStartInstant.toString()),
+          ),
+        )
+        .select("taskId")
+        .all();
+      const completedTaskIds = [...new Set(completedEvents.map((event) => event.taskId))];
+      taskQuery = completedTaskIds.length
+        ? taskQuery.where((task) => task.id.in(completedTaskIds))
+        : taskQuery.where((task) => task.id.eq(-1));
+    }
   }
   if (query.search) {
     taskQuery = taskQuery.where((t) =>
@@ -511,9 +551,7 @@ export const getProjectTaskOverview = async (
     return result.total;
   };
 
-  const todayStart = Temporal.Instant.from(
-    `${Temporal.Now.instant().toString().slice(0, 10)}T00:00:00Z`,
-  );
+  const todayStart = getDashboardDateWindow().dueTodayStart;
   const [totalTasks, completedTasks, inProgressTasks, overdueTasks, tasks] =
     await Promise.all([
       countTasks(baseTasks),
@@ -740,6 +778,15 @@ export const assignTask = async (
 
     const updatedTask = await tx.orm.public.Task.where({ id: taskId }).first();
 
+    const previousAssignee = previousAssigneeId === null
+      ? null
+      : await tx.orm.public.User.where({ id: previousAssigneeId }).first();
+    const nextAssignee = newAssigneeId === null
+      ? null
+      : await tx.orm.public.User.where({ id: newAssigneeId }).first();
+    const previousAssigneeName = previousAssignee?.name.trim() || "a former member";
+    const nextAssigneeName = nextAssignee?.name.trim() || "a project member";
+
     await tx.orm.public.TaskAssignmentHistory.create({
       taskId,
       previousAssigneeId,
@@ -747,6 +794,21 @@ export const assignTask = async (
       performedById: userId,
       action,
       reason: data.reason,
+    });
+
+    const assignmentDescription = previousAssigneeId === null
+      ? `Assigned task to ${nextAssigneeName}`
+      : newAssigneeId === null
+        ? `Removed ${previousAssigneeName} as assignee`
+        : `Reassigned task from ${previousAssigneeName} to ${nextAssigneeName}`;
+    await tx.orm.public.TaskActivity.create({
+      taskId,
+      actorId: userId,
+      action: "UPDATED",
+      field: "assignee",
+      oldValue: previousAssignee?.name ?? null,
+      newValue: nextAssignee?.name ?? null,
+      description: assignmentDescription,
     });
 
     if (previousAssigneeId !== newAssigneeId && newAssigneeId !== null) {
@@ -818,7 +880,11 @@ export const restoreTask = async (id: number, userId: number) => {
   });
 };
 
-export const getTaskActivities = async (taskId: number, userId: number) => {
+export const getTaskActivities = async (
+  taskId: number,
+  userId: number,
+  query: TaskActivityQuery = { limit: 50 },
+) => {
   const task = await db.orm.public.Task.where({ id: taskId }).first();
 
   if (!task || task.deletedAt !== null) {
@@ -831,9 +897,50 @@ export const getTaskActivities = async (taskId: number, userId: number) => {
     throw new ApiError(404, "Task not found");
   }
 
-  const activities = await db.orm.public.TaskActivity.where({
-    taskId,
-  }).all();
+  let activityQuery = db.orm.public.TaskActivity.where({ taskId });
+  if (query.cursor) {
+    let cursor: { createdAt: string; id: number };
+    try {
+      const decoded: unknown = JSON.parse(
+        Buffer.from(query.cursor, "base64url").toString("utf8"),
+      );
+      if (
+        typeof decoded !== "object" ||
+        decoded === null ||
+        !("createdAt" in decoded) ||
+        typeof decoded.createdAt !== "string" ||
+        !("id" in decoded) ||
+        typeof decoded.id !== "number" ||
+        !Number.isSafeInteger(decoded.id) ||
+        decoded.id <= 0
+      ) {
+        throw new Error("Invalid cursor payload");
+      }
+      cursor = {
+        createdAt: Temporal.Instant.from(decoded.createdAt).toString(),
+        id: decoded.id,
+      };
+    } catch {
+      throw new ApiError(400, "Invalid activity cursor");
+    }
+
+    activityQuery = activityQuery.where((activity) =>
+      or(
+        activity.createdAt.lt(cursor.createdAt),
+        and(
+          activity.createdAt.eq(cursor.createdAt),
+          activity.id.lt(cursor.id),
+        ),
+      ),
+    );
+  }
+
+  const activityRows = await activityQuery
+    .orderBy([(activity) => activity.createdAt.desc(), (activity) => activity.id.desc()])
+    .limit(query.limit + 1)
+    .all();
+  const hasMore = activityRows.length > query.limit;
+  const activities = activityRows.slice(0, query.limit);
 
   const actorIds = [
     ...new Set(
@@ -853,7 +960,7 @@ export const getTaskActivities = async (taskId: number, userId: number) => {
       .map(({ id, name, email }) => [id, { id, name, email }]),
   );
 
-  return activities
+  const hydratedActivities = activities
     .map((activity) => ({
       ...activity,
       actor:
@@ -862,9 +969,24 @@ export const getTaskActivities = async (taskId: number, userId: number) => {
           : (actorSummaries.get(activity.actorId) ?? null),
     }))
     .sort((a, b) =>
-    Temporal.Instant.compare(
-      Temporal.Instant.from(b.createdAt),
-      Temporal.Instant.from(a.createdAt),
-    ),
-  );
+      Temporal.Instant.compare(
+        Temporal.Instant.from(b.createdAt),
+        Temporal.Instant.from(a.createdAt),
+      ) || b.id - a.id,
+    );
+  const lastActivity = activities.at(-1);
+  const nextCursor = hasMore && lastActivity
+    ? Buffer.from(
+        JSON.stringify({ createdAt: lastActivity.createdAt, id: lastActivity.id }),
+      ).toString("base64url")
+    : null;
+
+  return {
+    activities: hydratedActivities,
+    pagination: {
+      limit: query.limit,
+      hasMore,
+      nextCursor,
+    },
+  };
 };

@@ -48,6 +48,7 @@ describe("Dashboard summary API", () => {
     title: string,
     status: number,
     dueDate?: Temporal.Instant,
+    assigneeId?: number,
   ) => {
     const task = await db.orm.public.Task.create({
       title,
@@ -56,6 +57,7 @@ describe("Dashboard summary API", () => {
       priority: 2,
       projectId,
       creatorId,
+      ...(assigneeId !== undefined && { assigneeId }),
       ...(dueDate && { dueDate }),
     });
     taskIds.push(task.id);
@@ -90,23 +92,46 @@ describe("Dashboard summary API", () => {
       removedAt: Temporal.Now.instant().toString(),
     });
 
-    await makeTask(activeOwnedProjectId, dashboardUser.id, "Owned todo", 1);
-    await makeTask(activeOwnedProjectId, dashboardUser.id, "Owned in progress", 2);
-    await makeTask(activeOwnedProjectId, dashboardUser.id, "Owned in review", 3);
-    const completedTask = await makeTask(activeOwnedProjectId, dashboardUser.id, "Owned complete", 4);
-    const yesterday = Temporal.PlainDate.from(
-      Temporal.Now.instant().toString().slice(0, 10),
-    ).subtract({ days: 1 });
+    const calendarToday = Temporal.Now.plainDateISO("Asia/Kolkata");
+    const yesterday = calendarToday.subtract({ days: 1 });
+    const completedTask = await makeTask(
+      activeOwnedProjectId,
+      dashboardUser.id,
+      "Owned complete",
+      4,
+      Temporal.Instant.from(`${yesterday.toString()}T00:00:00Z`),
+      dashboardUser.id,
+    );
+    const previousMonthCompletedTask = await makeTask(
+      activeOwnedProjectId,
+      dashboardUser.id,
+      "Owned complete last month",
+      4,
+      undefined,
+      dashboardUser.id,
+    );
     const overdueTask = await makeTask(
       activeOwnedProjectId,
       dashboardUser.id,
       "Owned overdue",
       1,
       Temporal.Instant.from(`${yesterday.toString()}T00:00:00Z`),
+      dashboardUser.id,
     );
-    await makeTask(memberProjectId, otherOwner.id, "Member task", 1);
+    await makeTask(activeOwnedProjectId, dashboardUser.id, "Owned todo", 1, undefined, dashboardUser.id);
+    await makeTask(
+      activeOwnedProjectId,
+      dashboardUser.id,
+      "Owned due today",
+      2,
+      Temporal.Instant.from(`${calendarToday.toString()}T00:00:00Z`),
+      dashboardUser.id,
+    );
+    await makeTask(activeOwnedProjectId, dashboardUser.id, "Owned in progress", 2);
+    await makeTask(activeOwnedProjectId, dashboardUser.id, "Owned in review", 3);
+    await makeTask(memberProjectId, otherOwner.id, "Member task", 1, undefined, dashboardUser.id);
     await makeTask(onHoldOwned.id, dashboardUser.id, "On hold project task", 1);
-    const deletedTask = await makeTask(activeOwnedProjectId, dashboardUser.id, "Deleted task", 1);
+    const deletedTask = await makeTask(activeOwnedProjectId, dashboardUser.id, "Deleted task", 1, undefined, dashboardUser.id);
     await db.orm.public.Task.where({ id: deletedTask.id }).update({
       deletedAt: Temporal.Now.instant().toString(),
       deletedById: dashboardUser.id,
@@ -116,8 +141,10 @@ describe("Dashboard summary API", () => {
       dashboardUser.id,
       "Task under deleted project",
       1,
+      undefined,
+      dashboardUser.id,
     );
-    await makeTask(inaccessibleProjectId, otherOwner.id, "Inaccessible task", 1);
+    await makeTask(inaccessibleProjectId, otherOwner.id, "Inaccessible task", 1, undefined, dashboardUser.id);
     await makeTask(removedMemberProject.id, otherOwner.id, "Removed member task", 1);
 
     await db.orm.public.Project.where({ id: deletedProjectId }).update({
@@ -147,8 +174,33 @@ describe("Dashboard summary API", () => {
       taskId: completedTask.id,
       actorId: dashboardUser.id,
       action: "STATUS_CHANGED",
+      field: "status",
+      oldValue: "TODO",
+      newValue: "COMPLETED",
       description: "Owned task was completed",
     });
+    const monthStart = calendarToday
+      .with({ day: 1 })
+      .toZonedDateTime({
+        timeZone: "Asia/Kolkata",
+        plainTime: Temporal.PlainTime.from("00:00"),
+      })
+      .toInstant();
+    const previousMonthCompletion = await db.orm.public.TaskActivity.create({
+      taskId: previousMonthCompletedTask.id,
+      actorId: dashboardUser.id,
+      action: "STATUS_CHANGED",
+      field: "status",
+      oldValue: "TODO",
+      newValue: "COMPLETED",
+      description: "Completed before this month",
+    });
+    const previousMonthTimestampPlan = db.raw.sql`
+      UPDATE "public"."taskActivity"
+      SET "createdAt" = ${monthStart.subtract({ microseconds: 1 }).toString()}
+      WHERE "id" = ${previousMonthCompletion.id}
+    `.affectedCount().build();
+    await db.runtime().execute(previousMonthTimestampPlan);
     await db.orm.public.TaskActivity.create({
       taskId: deletedTask.id,
       actorId: dashboardUser.id,
@@ -190,24 +242,73 @@ describe("Dashboard summary API", () => {
     expect(response.status).toBe(200);
     expect(response.body.stats).toEqual({
       activeProjects: 2,
-      openTasks: 6,
-      completedTasks: 1,
+      openTasks: 7,
+      completedTasks: 2,
       overdueTasks: 1,
     });
     expect(response.body.taskStatusCounts).toEqual({
       todo: 4,
-      inProgress: 1,
+      inProgress: 2,
       inReview: 1,
-      completed: 1,
+      completed: 2,
     });
-    const projectNames = response.body.recentProjects.map((project: { name: string }) => project.name);
+    expect(response.body.personalStats).toEqual({
+      myTasks: 6,
+      overdue: 1,
+      dueToday: 1,
+      completedThisMonth: 1,
+    });
+    expect(response.body.myTaskStatusCounts).toEqual({
+      todo: 3,
+      inProgress: 1,
+      inReview: 0,
+      completed: 2,
+      total: 6,
+    });
+    expect(response.body.priorityTasks.map((task: { title: string }) => task.title)).toEqual(
+      expect.arrayContaining(["Owned overdue", "Owned due today"]),
+    );
+    expect(response.body.priorityTasks.map((task: { title: string }) => task.title)).not.toEqual(
+      expect.arrayContaining(["Deleted task", "Task under deleted project", "Inaccessible task"]),
+    );
+    expect(response.body.projectOverview).toMatchObject({
+      projectCount: 3,
+      activeProjectCount: 2,
+      totalTasks: 9,
+      completedTasks: 2,
+      completionPercentage: 22,
+    });
+    const projectNames = response.body.projectOverview.projects.map((project: { name: string }) => project.name);
     expect(projectNames).toContain("Owned active project");
     expect(projectNames).toContain("Member project");
     expect(projectNames).not.toContain("Deleted project");
     expect(projectNames).not.toContain("Inaccessible project");
     expect(projectNames).not.toContain("Removed member project");
+    const overviewProjectNames = response.body.projectOverview.projects.map(
+      (project: { name: string }) => project.name,
+    );
+    expect(overviewProjectNames).toContain("Owned active project");
+    expect(overviewProjectNames).toContain("Member project");
+    expect(overviewProjectNames).not.toContain("Deleted project");
+    expect(overviewProjectNames).not.toContain("Inaccessible project");
+    const activeOwnedOverview = response.body.projectOverview.projects.find(
+      (project: { id: number }) => project.id === activeOwnedProjectId,
+    );
+    expect(activeOwnedOverview).toMatchObject({
+      totalTasks: 7,
+      completedTasks: 2,
+      completionPercentage: 29,
+    });
+    const memberOverview = response.body.projectOverview.projects.find(
+      (project: { id: number }) => project.id === memberProjectId,
+    );
+    expect(memberOverview).toMatchObject({
+      totalTasks: 1,
+      completedTasks: 0,
+      completionPercentage: 0,
+    });
 
-    const taskTitles = response.body.recentTasks.map((task: { title: string }) => task.title);
+    const taskTitles = response.body.priorityTasks.map((task: { title: string }) => task.title);
     expect(taskTitles).toContain("Member task");
     expect(taskTitles).not.toContain("Deleted task");
     expect(taskTitles).not.toContain("Task under deleted project");
@@ -229,6 +330,22 @@ describe("Dashboard summary API", () => {
       id: dashboardUser.id,
       name: "Dashboard User",
     });
+    expect(ownedActivity.project.ownerId).toBe(dashboardUser.id);
+    expect(ownedActivity).toMatchObject({
+      field: "status",
+      oldValue: "On Hold",
+      newValue: "Active",
+    });
+    const taskActivity = response.body.recentActivity.find(
+      (activity: { description: string }) =>
+        activity.description === "Owned task was completed",
+    );
+    expect(taskActivity).toMatchObject({
+      field: "status",
+      oldValue: "TODO",
+      newValue: "COMPLETED",
+      project: { ownerId: dashboardUser.id },
+    });
   });
 
   it("returns zero counts and empty lists when the user has no accessible projects", async () => {
@@ -247,9 +364,52 @@ describe("Dashboard summary API", () => {
       inReview: 0,
       completed: 0,
     });
-    expect(response.body.recentProjects).toEqual([]);
-    expect(response.body.recentTasks).toEqual([]);
     expect(response.body.recentActivity).toEqual([]);
+    expect(response.body.personalStats).toEqual({
+      myTasks: 0,
+      overdue: 0,
+      dueToday: 0,
+      completedThisMonth: 0,
+    });
+    expect(response.body.myTaskStatusCounts).toEqual({
+      todo: 0,
+      inProgress: 0,
+      inReview: 0,
+      completed: 0,
+      total: 0,
+    });
+    expect(response.body.priorityTasks).toEqual([]);
+    expect(response.body.projectOverview).toMatchObject({
+      projectCount: 0,
+      activeProjectCount: 0,
+      totalTasks: 0,
+      completedTasks: 0,
+      completionPercentage: 0,
+      projects: [],
+    });
+  });
+
+  it("filters personal task links using the authenticated user and app calendar dates", async () => {
+    const getTitles = async (dashboardFilter: string) => {
+      const response = await dashboardUser.api.get(
+        `/api/tasks?dashboardFilter=${dashboardFilter}&limit=100`,
+      );
+      expect(response.status).toBe(200);
+      return response.body.data.map((task: { title: string }) => task.title);
+    };
+
+    const myTasks = await getTitles("myTasks");
+    const overdueTasks = await getTitles("overdue");
+    const dueTodayTasks = await getTitles("dueToday");
+    const completedThisMonth = await getTitles("completedThisMonth");
+
+    expect(myTasks).toContain("Owned todo");
+    expect(myTasks).toContain("Member task");
+    expect(myTasks).not.toContain("Inaccessible task");
+    expect(myTasks).not.toContain("Deleted task");
+    expect(overdueTasks).toEqual(["Owned overdue"]);
+    expect(dueTodayTasks).toEqual(["Owned due today"]);
+    expect(completedThisMonth).toEqual(["Owned complete"]);
   });
 
   it("requires authentication", async () => {

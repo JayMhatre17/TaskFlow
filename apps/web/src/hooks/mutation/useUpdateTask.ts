@@ -2,6 +2,7 @@ import { updateTask, UpdateTaskInput } from "@/lib/api/task.api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Task } from "@/lib/api/task.api";
 import { projectTaskOverviewQueryKeys } from "@/hooks/queries/useProjectTaskOverview";
+import { taskActivityQueryKeys } from "@/hooks/queries/useTaskActivities";
 
 export const useUpdateTask = () => {
   const queryClient = useQueryClient();
@@ -15,6 +16,7 @@ export const useUpdateTask = () => {
       // Update/invalidate the individual task
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["task", task.id] }),
+        queryClient.invalidateQueries({ queryKey: taskActivityQueryKeys.list(task.id) }),
         queryClient.invalidateQueries({ queryKey: ["tasks"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
         ...[...projectIds].flatMap((projectId) =>

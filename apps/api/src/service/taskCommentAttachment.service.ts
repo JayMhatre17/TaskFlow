@@ -7,7 +7,7 @@ import {
   validateCommentImage,
 } from "../schema/taskCommentAttachment.schema.js";
 import { ImageStorage } from "../storage/image-storage.js";
-import { getTaskCommentImageStorage } from "../storage/local-image-storage.js";
+import { getTaskCommentImageStorage } from "../storage/image-storage-provider.js";
 import { getProjectAccess } from "./projectAccess.service.js";
 
 type AttachmentRecord = Awaited<
@@ -60,10 +60,12 @@ export const storeValidatedCommentImages = async <T>(
   storage: ImageStorage = getTaskCommentImageStorage(),
 ): Promise<T> => {
   const stored: Array<{ storageKey: string; image: ValidatedCommentImage }> = [];
+  const attemptedStorageKeys: string[] = [];
 
   try {
     for (const image of images) {
       const storageKey = `${randomUUID()}.${image.extension}`;
+      attemptedStorageKeys.push(storageKey);
       await storage.store(storageKey, image.bytes);
       stored.push({ storageKey, image });
     }
@@ -71,11 +73,11 @@ export const storeValidatedCommentImages = async <T>(
     return await persist(stored);
   } catch (error) {
     const cleanup = await Promise.allSettled(
-      stored.map(({ storageKey }) => storage.delete(storageKey)),
+      attemptedStorageKeys.map((storageKey) => storage.delete(storageKey)),
     );
     cleanup.forEach((result) => {
       if (result.status === "rejected") {
-        console.error("Failed to clean up an unpersisted comment image", result.reason);
+        console.error("Failed to clean up an unpersisted comment image");
       }
     });
     throw error;
@@ -232,8 +234,8 @@ export const deleteTaskCommentAttachment = async (
     if (bytes) {
       try {
         await storage.store(attachment.storageKey, bytes);
-      } catch (restoreError) {
-        console.error("Failed to restore a comment image after deletion failed", restoreError);
+      } catch {
+        console.error("Failed to restore a comment image after deletion failed");
       }
     }
     throw error;
@@ -273,7 +275,7 @@ export const restoreCommentAttachmentFiles = async (
   );
   results.forEach((result) => {
     if (result.status === "rejected") {
-      console.error("Failed to restore a comment image after deletion failed", result.reason);
+      console.error("Failed to restore a comment image after deletion failed");
     }
   });
 };

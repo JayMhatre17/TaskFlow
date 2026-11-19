@@ -24,6 +24,8 @@ FROM node:22-alpine AS runtime
 
 WORKDIR /app
 
+ENV NODE_ENV=production
+
 # Install only the API's production dependencies
 COPY apps/api/package.json ./api-package.json
 COPY yarn.lock ./yarn.lock

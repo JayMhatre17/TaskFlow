@@ -132,9 +132,9 @@ export const getTasks = async (query: TaskQueryInput, userId: number) => {
             activity.createdAt.lt(dateWindow.nextMonthStartInstant.toString()),
           ),
         )
-        .select("taskId")
-        .all();
-      const completedTaskIds = [...new Set(completedEvents.map((event) => event.taskId))];
+        .groupBy("taskId")
+        .aggregate((aggregate) => ({ events: aggregate.count() }));
+      const completedTaskIds = completedEvents.map((event) => event.taskId);
       taskQuery = completedTaskIds.length
         ? taskQuery.where((task) => task.id.in(completedTaskIds))
         : taskQuery.where((task) => task.id.eq(-1));

@@ -1,0 +1,64 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        TASKFLOW_API_ORIGIN: http://api:4000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - taskflow-production
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      NODE_ENV: production
+      WEB_ORIGIN: "${WEB_ORIGIN:?WEB_ORIGIN must be configured}"
+      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL must be configured}"
+      PORT: "4000"
+      TASKFLOW_STORAGE_DIR: /var/lib/taskflow/images
+    volumes:
+      - taskflow-image-data:/var/lib/taskflow/images
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch(`http://127.0.0.1:$${process.env.PORT || 4000}/api/health/ready`).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - taskflow-production
+    restart: unless-stopped
+
+networks:
+  taskflow-production:
+    driver: bridge
+
+volumes:
+  taskflow-image-data:
+    external: true
+    name: taskflow-image-data

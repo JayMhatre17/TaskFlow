@@ -1,3 +1,4 @@
+import { apiRuntimeConfig } from "./config/api-runtime-config.js";
 import cors from "cors";
 import express from "express";
 import healthRoutes from "./routes/health.routes.js";
@@ -16,12 +17,7 @@ import dashboardRoutes from "./routes/dashboard.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 const app = express();
 
-const webOrigin = process.env.WEB_ORIGIN;
-app.use(
-  webOrigin
-    ? cors({ origin: webOrigin ?? "http://localhost:3000", credentials: true })
-    : cors(),
-);
+app.use(cors({ origin: apiRuntimeConfig.webOrigin, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 

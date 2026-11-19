@@ -8,7 +8,7 @@ import app from "../src/app.js";
 import { db } from "../src/prisma/db.js";
 import { createSession } from "../src/service/session.service.js";
 import { hashpassword } from "../src/utils/password.js";
-import { getTaskCommentImageStorage } from "../src/storage/local-image-storage.js";
+import { getTaskCommentImageStorage } from "../src/storage/image-storage-provider.js";
 
 const onePixelPng = Buffer.from(
   "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082",

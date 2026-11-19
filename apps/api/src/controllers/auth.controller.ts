@@ -13,16 +13,12 @@ import {
 } from "../service/session.service.js";
 import { ApiError } from "../errors/api.error.js";
 import { db } from "../prisma/db.js";
+import {
+  getSessionCookieOptions,
+  getSessionCookieSecurityOptions,
+} from "../config/session-cookie.js";
 
 const SESSION_COOKIE_NAME = "taskflow_session";
-
-const getCookieOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-});
 
 export const loginController = async (
   req: Request,
@@ -36,7 +32,7 @@ export const loginController = async (
 
     const session = await createSession(user.id);
 
-    res.cookie(SESSION_COOKIE_NAME, session.id, getCookieOptions());
+    res.cookie(SESSION_COOKIE_NAME, session.id, getSessionCookieOptions());
 
     res.status(200).json({
       message: "Login successful",
@@ -109,12 +105,7 @@ export const logoutController = async (
       await deleteSession(sessionId);
     }
 
-    res.clearCookie("taskflow_session", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax" as const,
-      path: "/",
-    });
+    res.clearCookie("taskflow_session", getSessionCookieSecurityOptions());
 
     return res.status(204).send();
   } catch (error) {

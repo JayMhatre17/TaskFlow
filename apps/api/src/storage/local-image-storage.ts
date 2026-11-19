@@ -1,9 +1,7 @@
 import { mkdir, open, readFile, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { ImageStorage } from "./image-storage.js";
-
-const STORAGE_KEY_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|png|webp)$/i;
+import { assertValidImageStorageKey } from "./storage-key.js";
 
 const resolveStorageDirectory = () => {
   const configured = process.env.TASKFLOW_STORAGE_DIR;
@@ -20,9 +18,7 @@ export class LocalImageStorage implements ImageStorage {
   }
 
   private getObjectPath(storageKey: string) {
-    if (!STORAGE_KEY_PATTERN.test(storageKey)) {
-      throw new Error("Invalid internal image storage key");
-    }
+    assertValidImageStorageKey(storageKey);
 
     const objectPath = path.resolve(this.directory, storageKey);
     if (path.dirname(objectPath) !== this.directory) {

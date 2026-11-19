@@ -207,9 +207,9 @@ const getCompletedThisMonthCount = async (
         activity.createdAt.lt(nextMonthStart.toString()),
       ),
     )
-    .select("taskId")
-    .all();
-  const completedTaskIds = [...new Set(completionEvents.map((event) => event.taskId))];
+    .groupBy("taskId")
+    .aggregate((aggregate) => ({ events: aggregate.count() }));
+  const completedTaskIds = completionEvents.map((event) => event.taskId);
   if (completedTaskIds.length === 0) return 0;
 
   const result = await db.orm.public.Task

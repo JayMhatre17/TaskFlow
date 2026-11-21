@@ -448,6 +448,10 @@ function isSafeLinkHref(value: string): boolean {
 }
 
 function isSafeImageSrc(value: string): boolean {
+  // DescriptionImage API URLs are an internal reference, not an external
+  // fetch target. Keep this exact form so arbitrary relative paths are rejected.
+  const reference = /^\/api\/description-images\/([1-9]\d*)$/.exec(value);
+  if (reference) return Number.isSafeInteger(Number(reference[1]));
   if (value.trim() !== value || /[\u0000-\u001f\u007f]/.test(value)) return false;
 
   try {

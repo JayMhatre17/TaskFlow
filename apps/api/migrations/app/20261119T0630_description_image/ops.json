@@ -1,0 +1,641 @@
+[
+  {
+    "id": "table.descriptionImage",
+    "label": "Create table \"descriptionImage\"",
+    "summary": "Creates table \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"descriptionImage\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"descriptionImage\"",
+        "sql": "CREATE TABLE \"public\".\"descriptionImage\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"draftExpiresAt\" timestamptz,\n  \"draftProjectId\" int4,\n  \"id\" SERIAL NOT NULL,\n  \"mimeType\" text NOT NULL,\n  \"originalFilename\" text NOT NULL,\n  \"orphanedAt\" timestamptz,\n  \"projectId\" int4,\n  \"sizeBytes\" int4 NOT NULL,\n  \"state\" text DEFAULT 'UPLOADING' NOT NULL,\n  \"storageKey\" text NOT NULL,\n  \"target\" text NOT NULL,\n  \"taskId\" int4,\n  \"uploadedById\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"descriptionImage_state_check_d2018768\" CHECK (\"state\" IN ('UPLOADING', 'DRAFT', 'ATTACHED', 'ORPHANED', 'DELETING')),\n  CONSTRAINT \"descriptionImage_target_check_fec8250a\" CHECK (\"target\" IN ('PROJECT', 'TASK')),\n  CONSTRAINT \"description_image_draft_project_only_e03887e0\" CHECK (\"draftProjectId\" IS NULL OR \"state\" IN ('UPLOADING', 'DRAFT', 'DELETING')),\n  CONSTRAINT \"description_image_mime_allowed_0b3c6ff4\" CHECK (\"mimeType\" IN ('image/jpeg', 'image/png', 'image/webp')),\n  CONSTRAINT \"description_image_ownership_state_valid_d1fc43e2\" CHECK ((\"state\" IN ('UPLOADING', 'DRAFT') AND \"projectId\" IS NULL AND \"taskId\" IS NULL AND \"draftExpiresAt\" IS NOT NULL AND \"orphanedAt\" IS NULL) OR (\"state\" = 'ATTACHED' AND \"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))) OR (\"state\" = 'ORPHANED' AND \"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NOT NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))) OR (\"state\" = 'DELETING' AND ((\"projectId\" IS NULL AND \"taskId\" IS NULL AND \"draftExpiresAt\" IS NOT NULL AND \"orphanedAt\" IS NULL) OR (\"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NOT NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL)))))),\n  CONSTRAINT \"description_image_size_valid_37f354af\" CHECK (\"sizeBytes\" > 0 AND \"sizeBytes\" <= 5242880),\n  CONSTRAINT \"description_image_target_parent_valid_eb1d4ba2\" CHECK ((\"target\" = 'PROJECT' AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"projectId\" IS NULL))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"descriptionImage\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.descriptionImage.descriptionImage_storageKey_key",
+    "label": "Add unique constraint on \"descriptionImage\" (storageKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "descriptionImage_storageKey_key",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"descriptionImage_storageKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_storageKey_key",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"descriptionImage_storageKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"descriptionImage\" ADD CONSTRAINT \"descriptionImage_storageKey_key\" UNIQUE (\"storageKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"descriptionImage_storageKey_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_storageKey_key",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_draftProjectId_idx_a7c1ed76",
+    "label": "Create index \"descriptionImage_draftProjectId_idx_a7c1ed76\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_draftProjectId_idx_a7c1ed76",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_draftProjectId_idx_a7c1ed76\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_draftProjectId_idx_a7c1ed76\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_draftProjectId_idx_a7c1ed76\"",
+        "sql": "CREATE INDEX \"descriptionImage_draftProjectId_idx_a7c1ed76\" ON \"public\".\"descriptionImage\" (\"draftProjectId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_draftProjectId_idx_a7c1ed76\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_draftProjectId_idx_a7c1ed76\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_draftProjectId_state_idx_c0bfd5b2",
+    "label": "Create index \"descriptionImage_draftProjectId_state_idx_c0bfd5b2\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_draftProjectId_state_idx_c0bfd5b2",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_draftProjectId_state_idx_c0bfd5b2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_draftProjectId_state_idx_c0bfd5b2\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_draftProjectId_state_idx_c0bfd5b2\"",
+        "sql": "CREATE INDEX \"descriptionImage_draftProjectId_state_idx_c0bfd5b2\" ON \"public\".\"descriptionImage\" (\"draftProjectId\", \"state\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_draftProjectId_state_idx_c0bfd5b2\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_draftProjectId_state_idx_c0bfd5b2\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_projectId_idx_a96e4d92",
+    "label": "Create index \"descriptionImage_projectId_idx_a96e4d92\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_projectId_idx_a96e4d92",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_projectId_idx_a96e4d92\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_projectId_idx_a96e4d92\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_projectId_idx_a96e4d92\"",
+        "sql": "CREATE INDEX \"descriptionImage_projectId_idx_a96e4d92\" ON \"public\".\"descriptionImage\" (\"projectId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_projectId_idx_a96e4d92\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_projectId_idx_a96e4d92\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_projectId_state_idx_cea2771c",
+    "label": "Create index \"descriptionImage_projectId_state_idx_cea2771c\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_projectId_state_idx_cea2771c",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_projectId_state_idx_cea2771c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_projectId_state_idx_cea2771c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_projectId_state_idx_cea2771c\"",
+        "sql": "CREATE INDEX \"descriptionImage_projectId_state_idx_cea2771c\" ON \"public\".\"descriptionImage\" (\"projectId\", \"state\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_projectId_state_idx_cea2771c\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_projectId_state_idx_cea2771c\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_state_draftExpiresAt_idx_fe24afd3",
+    "label": "Create index \"descriptionImage_state_draftExpiresAt_idx_fe24afd3\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_state_draftExpiresAt_idx_fe24afd3",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_state_draftExpiresAt_idx_fe24afd3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_state_draftExpiresAt_idx_fe24afd3\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_state_draftExpiresAt_idx_fe24afd3\"",
+        "sql": "CREATE INDEX \"descriptionImage_state_draftExpiresAt_idx_fe24afd3\" ON \"public\".\"descriptionImage\" (\"state\", \"draftExpiresAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_state_draftExpiresAt_idx_fe24afd3\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_state_draftExpiresAt_idx_fe24afd3\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_state_orphanedAt_idx_3f5e11b8",
+    "label": "Create index \"descriptionImage_state_orphanedAt_idx_3f5e11b8\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_state_orphanedAt_idx_3f5e11b8",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_state_orphanedAt_idx_3f5e11b8\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_state_orphanedAt_idx_3f5e11b8\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_state_orphanedAt_idx_3f5e11b8\"",
+        "sql": "CREATE INDEX \"descriptionImage_state_orphanedAt_idx_3f5e11b8\" ON \"public\".\"descriptionImage\" (\"state\", \"orphanedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_state_orphanedAt_idx_3f5e11b8\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_state_orphanedAt_idx_3f5e11b8\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_taskId_idx_4965c936",
+    "label": "Create index \"descriptionImage_taskId_idx_4965c936\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_taskId_idx_4965c936",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_taskId_idx_4965c936\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_taskId_idx_4965c936\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_taskId_idx_4965c936\"",
+        "sql": "CREATE INDEX \"descriptionImage_taskId_idx_4965c936\" ON \"public\".\"descriptionImage\" (\"taskId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_taskId_idx_4965c936\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_taskId_idx_4965c936\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_taskId_state_idx_e8b19231",
+    "label": "Create index \"descriptionImage_taskId_state_idx_e8b19231\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_taskId_state_idx_e8b19231",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_taskId_state_idx_e8b19231\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_taskId_state_idx_e8b19231\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_taskId_state_idx_e8b19231\"",
+        "sql": "CREATE INDEX \"descriptionImage_taskId_state_idx_e8b19231\" ON \"public\".\"descriptionImage\" (\"taskId\", \"state\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_taskId_state_idx_e8b19231\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_taskId_state_idx_e8b19231\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_uploadedById_idx_b92fad21",
+    "label": "Create index \"descriptionImage_uploadedById_idx_b92fad21\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_uploadedById_idx_b92fad21",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_uploadedById_idx_b92fad21\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_uploadedById_idx_b92fad21\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_uploadedById_idx_b92fad21\"",
+        "sql": "CREATE INDEX \"descriptionImage_uploadedById_idx_b92fad21\" ON \"public\".\"descriptionImage\" (\"uploadedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_uploadedById_idx_b92fad21\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_uploadedById_idx_b92fad21\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.descriptionImage.descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662",
+    "label": "Create index \"descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662\"",
+        "sql": "CREATE INDEX \"descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662\" ON \"public\".\"descriptionImage\" (\"uploadedById\", \"state\", \"draftExpiresAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.descriptionImage.descriptionImage_projectId_fkey",
+    "label": "Add foreign key \"descriptionImage_projectId_fkey\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "descriptionImage_projectId_fkey",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"descriptionImage_projectId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_projectId_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"descriptionImage_projectId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"descriptionImage\"\nADD CONSTRAINT \"descriptionImage_projectId_fkey\"\nFOREIGN KEY (\"projectId\")\nREFERENCES \"public\".\"project\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"descriptionImage_projectId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_projectId_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.descriptionImage.descriptionImage_taskId_fkey",
+    "label": "Add foreign key \"descriptionImage_taskId_fkey\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "descriptionImage_taskId_fkey",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"descriptionImage_taskId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_taskId_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"descriptionImage_taskId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"descriptionImage\"\nADD CONSTRAINT \"descriptionImage_taskId_fkey\"\nFOREIGN KEY (\"taskId\")\nREFERENCES \"public\".\"task\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"descriptionImage_taskId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_taskId_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.descriptionImage.descriptionImage_draftProjectId_fkey",
+    "label": "Add foreign key \"descriptionImage_draftProjectId_fkey\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "descriptionImage_draftProjectId_fkey",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"descriptionImage_draftProjectId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_draftProjectId_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"descriptionImage_draftProjectId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"descriptionImage\"\nADD CONSTRAINT \"descriptionImage_draftProjectId_fkey\"\nFOREIGN KEY (\"draftProjectId\")\nREFERENCES \"public\".\"project\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"descriptionImage_draftProjectId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_draftProjectId_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.descriptionImage.descriptionImage_uploadedById_fkey",
+    "label": "Add foreign key \"descriptionImage_uploadedById_fkey\" on \"descriptionImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "descriptionImage_uploadedById_fkey",
+        "table": "descriptionImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"descriptionImage_uploadedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_uploadedById_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"descriptionImage_uploadedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"descriptionImage\"\nADD CONSTRAINT \"descriptionImage_uploadedById_fkey\"\nFOREIGN KEY (\"uploadedById\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"descriptionImage_uploadedById_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "descriptionImage_uploadedById_fkey",
+          "public",
+          "\"public\".\"descriptionImage\""
+        ]
+      }
+    ]
+  }
+]

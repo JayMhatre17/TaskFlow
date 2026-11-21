@@ -8,6 +8,7 @@ import {
 import { or } from "@prisma/orm-postgres/orm-client";
 import { applyProjectSorting } from "./projects/projectQuery.utils.js";
 import { ApiError } from "../errors/api.error.js";
+import { associateDescriptionImages } from "./descriptionImageAssociation.service.js";
 
 const toActivityValue = (value: unknown): string | null => {
   if (value === undefined || value === null) {
@@ -153,6 +154,13 @@ export const createProject = async (
       dueDate: Temporal.Instant.from(`${data.dueDate}T00:00:00Z`),
       ownerId,
     });
+    await associateDescriptionImages(
+      tx,
+      { kind: "PROJECT", projectId: project.id },
+      ownerId,
+      null,
+      project.descriptionContent,
+    );
     await tx.orm.public.ProjectActivity.create({
       projectId: project.id,
       actorId: ownerId,
@@ -205,6 +213,17 @@ export const updateProject = async (
         dueDate: Temporal.Instant.from(`${data.dueDate}T00:00:00Z`),
       }),
     };
+    const descriptionSubmitted =
+      data.description !== undefined || data.descriptionContent !== undefined;
+    if (descriptionSubmitted) {
+      await associateDescriptionImages(
+        tx,
+        { kind: "PROJECT", projectId: id },
+        userId,
+        project.descriptionContent,
+        data.descriptionContent ?? null,
+      );
+    }
     const descriptionChanged =
       data.description !== undefined &&
       (project.description !== updateData.description ||
@@ -239,9 +258,16 @@ export const updateProject = async (
       id,
       ownerId: userId,
       deletedAt: null,
+      ...(descriptionSubmitted && {
+        description: project.description,
+        descriptionContent: project.descriptionContent,
+      }),
     }).update(updateData);
 
     if (!updatedProject) {
+      if (descriptionSubmitted) {
+        throw new ApiError(409, "Description changed concurrently; retry the update");
+      }
       return null;
     }
 

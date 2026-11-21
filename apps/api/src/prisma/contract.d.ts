@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'7bafe0ba3f6d6e3e2c44537cd745deebc7120fcf8f02e0664508e281eec2c750'>;
+  StorageHashBase<'c0c50da955f7cdf4f724f0c56cdcfafa296b260f1963c89903a2dc191fa1d04b'>;
 export type ExecutionHash =
   ExecutionHashBase<'4f5b169da2781186fe20ac5d273958951da2da273e856be19d42cd02c7c540d9'>;
 export type ProfileHash =
@@ -259,6 +259,23 @@ export type FieldOutputTypes = {
       readonly description: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
     };
+    readonly DescriptionImage: {
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly target: 'PROJECT' | 'TASK';
+      readonly state: 'UPLOADING' | 'DRAFT' | 'ATTACHED' | 'ORPHANED' | 'DELETING';
+      readonly storageKey: CodecTypes['pg/text@1']['output'];
+      readonly projectId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly taskId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly draftProjectId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly draftTaskId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly uploadedById: CodecTypes['pg/int4@1']['output'];
+      readonly originalFilename: CodecTypes['pg/text@1']['output'];
+      readonly mimeType: CodecTypes['pg/text@1']['output'];
+      readonly sizeBytes: CodecTypes['pg/int4@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
+      readonly draftExpiresAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+      readonly orphanedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+    };
     readonly Notification: {
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly userId: CodecTypes['pg/int4@1']['output'];
@@ -452,6 +469,23 @@ export type FieldInputTypes = {
       readonly newValue: CodecTypes['pg/text@1']['input'] | null;
       readonly description: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
+    };
+    readonly DescriptionImage: {
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly target: 'PROJECT' | 'TASK';
+      readonly state: 'UPLOADING' | 'DRAFT' | 'ATTACHED' | 'ORPHANED' | 'DELETING';
+      readonly storageKey: CodecTypes['pg/text@1']['input'];
+      readonly projectId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly taskId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly draftProjectId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly draftTaskId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly uploadedById: CodecTypes['pg/int4@1']['input'];
+      readonly originalFilename: CodecTypes['pg/text@1']['input'];
+      readonly mimeType: CodecTypes['pg/text@1']['input'];
+      readonly sizeBytes: CodecTypes['pg/int4@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
+      readonly draftExpiresAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
+      readonly orphanedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
     };
     readonly Notification: {
       readonly id: CodecTypes['pg/int4@1']['input'];
@@ -647,6 +681,23 @@ export type StorageColumnTypes = {
       readonly oldValue: CodecTypes['pg/text@1']['output'] | null;
       readonly userId: CodecTypes['pg/int4@1']['output'];
     };
+    readonly descriptionImage: {
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
+      readonly draftExpiresAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+      readonly draftProjectId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly draftTaskId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly mimeType: CodecTypes['pg/text@1']['output'];
+      readonly originalFilename: CodecTypes['pg/text@1']['output'];
+      readonly orphanedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+      readonly projectId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly sizeBytes: CodecTypes['pg/int4@1']['output'];
+      readonly state: 'UPLOADING' | 'DRAFT' | 'ATTACHED' | 'ORPHANED' | 'DELETING';
+      readonly storageKey: CodecTypes['pg/text@1']['output'];
+      readonly target: 'PROJECT' | 'TASK';
+      readonly taskId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly uploadedById: CodecTypes['pg/int4@1']['output'];
+    };
     readonly notification: {
       readonly commentId: CodecTypes['pg/int4@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -840,6 +891,23 @@ export type StorageColumnInputTypes = {
       readonly newValue: CodecTypes['pg/text@1']['input'] | null;
       readonly oldValue: CodecTypes['pg/text@1']['input'] | null;
       readonly userId: CodecTypes['pg/int4@1']['input'];
+    };
+    readonly descriptionImage: {
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
+      readonly draftExpiresAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
+      readonly draftProjectId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly draftTaskId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly mimeType: CodecTypes['pg/text@1']['input'];
+      readonly originalFilename: CodecTypes['pg/text@1']['input'];
+      readonly orphanedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
+      readonly projectId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly sizeBytes: CodecTypes['pg/int4@1']['input'];
+      readonly state: 'UPLOADING' | 'DRAFT' | 'ATTACHED' | 'ORPHANED' | 'DELETING';
+      readonly storageKey: CodecTypes['pg/text@1']['input'];
+      readonly target: 'PROJECT' | 'TASK';
+      readonly taskId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly uploadedById: CodecTypes['pg/int4@1']['input'];
     };
     readonly notification: {
       readonly commentId: CodecTypes['pg/int4@1']['input'] | null;
@@ -1053,6 +1121,7 @@ export namespace Models {
     sentInvitations: public_ProjectInvitation[];
     sessions: public_Session[];
     taskActivities: public_TaskActivity[];
+    uploadedDescriptionImages: public_DescriptionImage[];
     readonly [RelationKeys]?:
       | 'accountActivities'
       | 'accountHistory'
@@ -1073,7 +1142,8 @@ export namespace Models {
       | 'receivedInvitations'
       | 'sentInvitations'
       | 'sessions'
-      | 'taskActivities';
+      | 'taskActivities'
+      | 'uploadedDescriptionImages';
   };
   export type public_Session = {
     id: CodecTypes['pg/text@1']['output'];
@@ -1099,6 +1169,8 @@ export namespace Models {
     updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
     activities: public_ProjectActivity[];
     deletedBy: public_User | null;
+    descriptionImageDrafts: public_DescriptionImage[];
+    descriptionImages: public_DescriptionImage[];
     invitations: public_ProjectInvitation[];
     members: public_ProjectMember[];
     membershipHistory: public_ProjectMembershipHistory[];
@@ -1107,6 +1179,8 @@ export namespace Models {
     readonly [RelationKeys]?:
       | 'activities'
       | 'deletedBy'
+      | 'descriptionImageDrafts'
+      | 'descriptionImages'
       | 'invitations'
       | 'members'
       | 'membershipHistory'
@@ -1158,6 +1232,8 @@ export namespace Models {
     comments: public_TaskComment[];
     creator: public_User;
     deletedBy: public_User | null;
+    descriptionImageDrafts: public_DescriptionImage[];
+    descriptionImages: public_DescriptionImage[];
     project: public_Project;
     readonly [RelationKeys]?:
       | 'activities'
@@ -1166,6 +1242,8 @@ export namespace Models {
       | 'comments'
       | 'creator'
       | 'deletedBy'
+      | 'descriptionImageDrafts'
+      | 'descriptionImages'
       | 'project';
   };
   export type public_TaskAssignmentHistory = {
@@ -1269,6 +1347,29 @@ export namespace Models {
     comment: public_TaskComment;
     readonly [RelationKeys]?: 'comment';
   };
+  export type public_DescriptionImage = {
+    id: CodecTypes['pg/int4@1']['output'];
+    target: 'PROJECT' | 'TASK';
+    state: 'UPLOADING' | 'DRAFT' | 'ATTACHED' | 'ORPHANED' | 'DELETING';
+    storageKey: CodecTypes['pg/text@1']['output'];
+    projectId: CodecTypes['pg/int4@1']['output'] | null;
+    taskId: CodecTypes['pg/int4@1']['output'] | null;
+    draftProjectId: CodecTypes['pg/int4@1']['output'] | null;
+    draftTaskId: CodecTypes['pg/int4@1']['output'] | null;
+    uploadedById: CodecTypes['pg/int4@1']['output'];
+    originalFilename: CodecTypes['pg/text@1']['output'];
+    mimeType: CodecTypes['pg/text@1']['output'];
+    sizeBytes: CodecTypes['pg/int4@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    draftExpiresAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+    orphanedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+    draftProject: public_Project | null;
+    draftTask: public_Task | null;
+    project: public_Project | null;
+    task: public_Task | null;
+    uploadedBy: public_User;
+    readonly [RelationKeys]?: 'draftProject' | 'draftTask' | 'project' | 'task' | 'uploadedBy';
+  };
   export type public_Notification = {
     id: CodecTypes['pg/int4@1']['output'];
     userId: CodecTypes['pg/int4@1']['output'];
@@ -1332,6 +1433,7 @@ export declare const models: {
     AccountActivity: Models.public_AccountActivity;
     TaskComment: Models.public_TaskComment;
     TaskCommentAttachment: Models.public_TaskCommentAttachment;
+    DescriptionImage: Models.public_DescriptionImage;
     Notification: Models.public_Notification;
     ProjectInvitation: Models.public_ProjectInvitation;
   };
@@ -1449,6 +1551,232 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'accountActivity';
                     readonly columns: readonly ['actorId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly descriptionImage: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
+                readonly target: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly state: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'UPLOADING'>;
+                  };
+                };
+                readonly storageKey: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly projectId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly taskId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly draftProjectId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly draftTaskId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly uploadedById: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly originalFilename: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly mimeType: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly sizeBytes: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly draftExpiresAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                };
+                readonly orphanedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['storageKey'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'descriptionImage_projectId_state_idx_cea2771c';
+                  readonly prefix: 'descriptionImage_projectId_state_idx';
+                  readonly columns: readonly ['projectId', 'state'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_taskId_state_idx_e8b19231';
+                  readonly prefix: 'descriptionImage_taskId_state_idx';
+                  readonly columns: readonly ['taskId', 'state'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662';
+                  readonly prefix: 'descriptionImage_uploadedById_state_draftExpiresAt_idx';
+                  readonly columns: readonly ['uploadedById', 'state', 'draftExpiresAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_state_draftExpiresAt_idx_fe24afd3';
+                  readonly prefix: 'descriptionImage_state_draftExpiresAt_idx';
+                  readonly columns: readonly ['state', 'draftExpiresAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_state_orphanedAt_idx_3f5e11b8';
+                  readonly prefix: 'descriptionImage_state_orphanedAt_idx';
+                  readonly columns: readonly ['state', 'orphanedAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_draftProjectId_state_idx_c0bfd5b2';
+                  readonly prefix: 'descriptionImage_draftProjectId_state_idx';
+                  readonly columns: readonly ['draftProjectId', 'state'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_draftTaskId_state_idx_e61ede8d';
+                  readonly prefix: 'descriptionImage_draftTaskId_state_idx';
+                  readonly columns: readonly ['draftTaskId', 'state'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_projectId_idx_a96e4d92';
+                  readonly prefix: 'descriptionImage_projectId_idx';
+                  readonly columns: readonly ['projectId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_taskId_idx_4965c936';
+                  readonly prefix: 'descriptionImage_taskId_idx';
+                  readonly columns: readonly ['taskId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_draftProjectId_idx_a7c1ed76';
+                  readonly prefix: 'descriptionImage_draftProjectId_idx';
+                  readonly columns: readonly ['draftProjectId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_draftTaskId_idx_fa3a3302';
+                  readonly prefix: 'descriptionImage_draftTaskId_idx';
+                  readonly columns: readonly ['draftTaskId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'descriptionImage_uploadedById_idx_b92fad21';
+                  readonly prefix: 'descriptionImage_uploadedById_idx';
+                  readonly columns: readonly ['uploadedById'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'descriptionImage';
+                    readonly columns: readonly ['projectId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'project';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'descriptionImage';
+                    readonly columns: readonly ['taskId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'task';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'descriptionImage';
+                    readonly columns: readonly ['draftProjectId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'project';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'descriptionImage';
+                    readonly columns: readonly ['draftTaskId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'task';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'descriptionImage';
+                    readonly columns: readonly ['uploadedById'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -2936,6 +3264,14 @@ type ContractBase = Omit<
                 'ROLE_CHANGED',
               ];
             };
+            readonly DescriptionImageState: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['UPLOADING', 'DRAFT', 'ATTACHED', 'ORPHANED', 'DELETING'];
+            };
+            readonly DescriptionImageTarget: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PROJECT', 'TASK'];
+            };
             readonly NotificationType: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -3047,6 +3383,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'TaskCommentAttachment';
     };
+    readonly descriptionImage: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DescriptionImage';
+    };
     readonly notification: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Notification';
@@ -3130,6 +3470,153 @@ type ContractBase = Omit<
                 readonly newValue: { readonly column: 'newValue' };
                 readonly description: { readonly column: 'description' };
                 readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly DescriptionImage: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly target: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly storageKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly projectId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly taskId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly draftProjectId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly draftTaskId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly uploadedById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly originalFilename: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly mimeType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sizeBytes: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly draftExpiresAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly orphanedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly draftProject: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Project';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['draftProjectId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly draftTask: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['draftTaskId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly project: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Project';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['projectId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly task: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['taskId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly uploadedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['uploadedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'descriptionImage';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly target: { readonly column: 'target' };
+                readonly state: { readonly column: 'state' };
+                readonly storageKey: { readonly column: 'storageKey' };
+                readonly projectId: { readonly column: 'projectId' };
+                readonly taskId: { readonly column: 'taskId' };
+                readonly draftProjectId: { readonly column: 'draftProjectId' };
+                readonly draftTaskId: { readonly column: 'draftTaskId' };
+                readonly uploadedById: { readonly column: 'uploadedById' };
+                readonly originalFilename: { readonly column: 'originalFilename' };
+                readonly mimeType: { readonly column: 'mimeType' };
+                readonly sizeBytes: { readonly column: 'sizeBytes' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly draftExpiresAt: { readonly column: 'draftExpiresAt' };
+                readonly orphanedAt: { readonly column: 'orphanedAt' };
               };
             };
           };
@@ -3319,6 +3806,28 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['deletedById'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly descriptionImageDrafts: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DescriptionImage';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['draftProjectId'];
+                };
+              };
+              readonly descriptionImages: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DescriptionImage';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['projectId'];
                 };
               };
               readonly invitations: {
@@ -3926,6 +4435,28 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['deletedById'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly descriptionImageDrafts: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DescriptionImage';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['draftTaskId'];
+                };
+              };
+              readonly descriptionImages: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DescriptionImage';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['taskId'];
                 };
               };
               readonly project: {
@@ -4584,6 +5115,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['actorId'];
                 };
               };
+              readonly uploadedDescriptionImages: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DescriptionImage';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['uploadedById'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'user';
@@ -4622,6 +5164,23 @@ type ContractBase = Omit<
               { readonly name: 'DEACTIVATED'; readonly value: 'DEACTIVATED' },
               { readonly name: 'PENDING_DELETION'; readonly value: 'PENDING_DELETION' },
               { readonly name: 'DELETED'; readonly value: 'DELETED' },
+            ];
+          };
+          readonly DescriptionImageTarget: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PROJECT'; readonly value: 'PROJECT' },
+              { readonly name: 'TASK'; readonly value: 'TASK' },
+            ];
+          };
+          readonly DescriptionImageState: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'UPLOADING'; readonly value: 'UPLOADING' },
+              { readonly name: 'DRAFT'; readonly value: 'DRAFT' },
+              { readonly name: 'ATTACHED'; readonly value: 'ATTACHED' },
+              { readonly name: 'ORPHANED'; readonly value: 'ORPHANED' },
+              { readonly name: 'DELETING'; readonly value: 'DELETING' },
             ];
           };
           readonly ProjectMembershipAction: {

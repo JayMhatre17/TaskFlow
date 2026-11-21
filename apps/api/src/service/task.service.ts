@@ -19,6 +19,10 @@ import { getProjectAccess } from "./projectAccess.service.js";
 import { createNotificationWithClient } from "./notification.service.js";
 import type { TaskActivityQuery } from "../schema/taskActivity.schema.js";
 import { getDashboardDateWindow } from "../utils/dashboard-date.js";
+import {
+  associateDescriptionImages,
+  assertTaskHasNoDescriptionImagesBeforeMove,
+} from "./descriptionImageAssociation.service.js";
 type Task = Awaited<ReturnType<typeof db.orm.public.Task.first>>;
 
 type TaskRecord = NonNullable<Task>;
@@ -254,6 +258,13 @@ export const createTask = async (data: CreateTaskInput, userId: number) => {
       projectId: data.projectId,
       creatorId: userId,
     });
+    await associateDescriptionImages(
+      tx,
+      { kind: "TASK", projectId: task.projectId, taskId: task.id },
+      userId,
+      null,
+      task.descriptionContent,
+    );
     await tx.orm.public.TaskActivity.create({
       taskId: task.id,
       actorId: userId,
@@ -406,14 +417,40 @@ export const updateTask = async (
   }
 
   const updatedTask = await db.transaction(async (tx) => {
+    const descriptionSubmitted =
+      data.description !== undefined || data.descriptionContent !== undefined;
+    if (data.projectId !== undefined && data.projectId !== existingTask.projectId) {
+      await assertTaskHasNoDescriptionImagesBeforeMove(tx, id);
+    }
+    if (descriptionSubmitted) {
+      await associateDescriptionImages(
+        tx,
+        {
+          kind: "TASK",
+          projectId: data.projectId ?? existingTask.projectId,
+          taskId: id,
+        },
+        userId,
+        existingTask.descriptionContent,
+        data.descriptionContent ?? null,
+      );
+    }
+
     // Recheck the task's active state as part of the update.
     const updatedTask = await tx.orm.public.Task.where({
       id,
       projectId: existingTask.projectId,
       deletedAt: null,
+    ...((descriptionSubmitted || (data.projectId !== undefined && data.projectId !== existingTask.projectId)) && {
+        description: existingTask.description,
+        descriptionContent: existingTask.descriptionContent,
+      }),
     }).update(updateData);
 
     if (!updatedTask) {
+      if (descriptionSubmitted || (data.projectId !== undefined && data.projectId !== existingTask.projectId)) {
+        throw new ApiError(409, "Description changed concurrently; retry the update");
+      }
       return null;
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Extensions } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import {
@@ -12,6 +12,7 @@ import {
   Eraser,
   ImagePlus,
   Italic,
+  LoaderCircle,
   Link2,
   List,
   ListOrdered,
@@ -26,6 +27,8 @@ import {
   Undo2,
 } from "lucide-react";
 import type { RichTextDocument } from "@/lib/api/rich-text.types";
+import type { DescriptionImageUpload } from "@/lib/api/description-image.api";
+import { ApiError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import {
   fromEditorJson,
@@ -45,10 +48,34 @@ type RichTextEditorProps = {
   showImageNote?: boolean;
   clearLabel?: string;
   onImageFiles?: (files: File[]) => void;
+  onImageUpload?: (file: File) => Promise<DescriptionImageUpload>;
+  onImageUploadStateChange?: (uploading: boolean) => void;
+  imageUnavailableMessage?: string;
   imageActionDisabled?: boolean;
 };
 
 const noExtraExtensions: Extensions = [];
+const MAX_DESCRIPTION_IMAGES = 10;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const supportedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+const countInternalDescriptionImages = (value: unknown): number => {
+  const ids = new Set<number>();
+  const visit = (node: unknown) => {
+    if (typeof node !== "object" || node === null || Array.isArray(node)) return;
+    const candidate = node as { type?: unknown; attrs?: { src?: unknown }; content?: unknown };
+    if (candidate.type === "image" && typeof candidate.attrs?.src === "string") {
+      const match = /^\/api\/description-images\/([1-9]\d*)$/.exec(candidate.attrs.src);
+      if (match) {
+        const id = Number(match[1]);
+        if (Number.isSafeInteger(id)) ids.add(id);
+      }
+    }
+    if (Array.isArray(candidate.content)) candidate.content.forEach(visit);
+  };
+  visit(value);
+  return ids.size;
+};
 
 const hasUnsupportedTablePaste = (html: string) => {
   if (!html.toLowerCase().includes("<table")) return false;
@@ -75,6 +102,9 @@ const RichTextEditor = ({
   showImageNote = true,
   clearLabel = "Clear description",
   onImageFiles,
+  onImageUpload,
+  onImageUploadStateChange,
+  imageUnavailableMessage,
   imageActionDisabled = false,
 }: RichTextEditorProps) => {
   const [revision, setRevision] = useState(0);
@@ -83,10 +113,18 @@ const RichTextEditor = ({
   const selectionRef = useRef({ from: 1, to: 1 });
   const imageInputRef = useRef<HTMLInputElement>(null);
   const onImageFilesRef = useRef(onImageFiles);
+  const onImageUploadRef = useRef(onImageUpload);
+  const imageUploadStateChangeRef = useRef(onImageUploadStateChange);
+  const imageFilesHandlerRef = useRef<(files: File[]) => void>(() => undefined);
+  const imageUploadInProgressRef = useRef(false);
   const [isImageDragActive, setIsImageDragActive] = useState(false);
+  const [isImageUploading, setIsImageUploading] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
   useEffect(() => {
     onImageFilesRef.current = onImageFiles;
-  }, [onImageFiles]);
+    onImageUploadRef.current = onImageUpload;
+    imageUploadStateChangeRef.current = onImageUploadStateChange;
+  }, [onImageFiles, onImageUpload, onImageUploadStateChange]);
   const editorContent = useMemo(() => toEditorJson(initialContent), [initialContent]);
   const extensions = useMemo(
     () => [...richTextExtensions, ...extraExtensions],
@@ -110,12 +148,12 @@ const RichTextEditor = ({
           .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
           .map((item) => item.getAsFile())
           .filter((file): file is File => file !== null);
-        if (imageFiles.length && onImageFilesRef.current) {
-          onImageFilesRef.current(imageFiles);
+        if (imageFiles.length && (onImageFilesRef.current || onImageUploadRef.current)) {
           const plainText = event.clipboardData?.getData("text/plain") ?? "";
           if (plainText) {
             view.dispatch(view.state.tr.insertText(plainText));
           }
+          imageFilesHandlerRef.current(imageFiles);
           return true;
         }
         const hasImageFile = imageFiles.length > 0;
@@ -128,9 +166,9 @@ const RichTextEditor = ({
             file.type.startsWith("image/") ||
             /\.(?:jpe?g|png|webp)$/i.test(file.name),
         );
-        if (imageFiles.length && onImageFilesRef.current) {
+        if (imageFiles.length && (onImageFilesRef.current || onImageUploadRef.current)) {
           event.preventDefault();
-          onImageFilesRef.current(imageFiles);
+          imageFilesHandlerRef.current(imageFiles);
           setIsImageDragActive(false);
           return true;
         }
@@ -162,8 +200,8 @@ const RichTextEditor = ({
   });
 
   useEffect(() => {
-    editor?.setEditable(!disabled);
-  }, [disabled, editor]);
+    editor?.setEditable(!disabled && !isImageUploading);
+  }, [disabled, editor, isImageUploading]);
 
   const toggle = (command: () => void) => (event: React.MouseEvent) => {
     event.preventDefault();
@@ -178,7 +216,7 @@ const RichTextEditor = ({
     };
   };
 
-  const getSavedSelection = () => {
+  const getSavedSelection = useCallback(() => {
     if (!editor) return { from: 1, to: 1 };
     const lastValidPosition = Math.max(1, editor.state.doc.content.size - 1);
     const from = Math.min(Math.max(selectionRef.current.from, 1), lastValidPosition);
@@ -187,7 +225,105 @@ const RichTextEditor = ({
       lastValidPosition,
     );
     return { from, to };
-  };
+  }, [editor]);
+
+  const uploadAndInsertImages = useCallback(async (files: File[]) => {
+    if (!editor || !onImageUpload || disabled || imageUploadInProgressRef.current) return;
+    setImageUploadError(null);
+
+    const remaining = MAX_DESCRIPTION_IMAGES - countInternalDescriptionImages(editor.getJSON());
+    if (remaining <= 0 || files.length > remaining) {
+      setImageUploadError(
+        remaining <= 0
+          ? `A description can contain at most ${MAX_DESCRIPTION_IMAGES} uploaded images.`
+          : `You can add ${remaining} more uploaded image${remaining === 1 ? "" : "s"} to this description.`,
+      );
+      return;
+    }
+
+    const invalidFile = files.find(
+      (file) => !supportedImageTypes.has(file.type) || file.size > MAX_IMAGE_BYTES || file.size === 0,
+    );
+    if (invalidFile) {
+      setImageUploadError(
+        !supportedImageTypes.has(invalidFile.type)
+          ? "Choose JPEG, PNG, or WebP images."
+          : "Each image must be larger than 0 bytes and no more than 5 MiB.",
+      );
+      return;
+    }
+
+    imageUploadInProgressRef.current = true;
+    const insertionSelection = getSavedSelection();
+    setIsImageUploading(true);
+    imageUploadStateChangeRef.current?.(true);
+
+    let uploadError: string | null = null;
+    try {
+      const results = await Promise.allSettled(
+        files.map((file) => Promise.resolve().then(() => onImageUpload(file))),
+      );
+      const uploadedImages: DescriptionImageUpload[] = [];
+      const failedUploads: string[] = [];
+
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          uploadedImages.push(result.value);
+          return;
+        }
+
+        const reason = result.reason instanceof ApiError
+          ? result.reason.message
+          : "Upload failed. Try again.";
+        failedUploads.push(`${files[index]?.name ?? "Selected image"}: ${reason}`);
+      });
+
+      if (uploadedImages.length > 0) {
+        const lastPosition = Math.max(1, editor.state.doc.content.size - 1);
+        const from = Math.min(insertionSelection.from, lastPosition);
+        const to = Math.min(Math.max(insertionSelection.to, from), lastPosition);
+        const imageNodes = uploadedImages.map((image) => ({
+          type: "image",
+          attrs: { src: image.url, alt: "Uploaded image", title: null },
+        }));
+
+        try {
+          const inserted = editor.commands.insertContentAt(
+            { from, to },
+            imageNodes,
+            { updateSelection: true },
+          );
+          if (inserted) {
+            editor.commands.focus();
+          } else {
+            uploadError = "Images uploaded successfully, but could not be inserted into the description.";
+          }
+        } catch {
+          uploadError = "Images uploaded successfully, but could not be inserted into the description.";
+        }
+      }
+
+      const errors = [
+        ...(uploadError ? [uploadError] : []),
+        ...(failedUploads.length > 0 ? [`Some images could not be uploaded: ${failedUploads.join("; ")}`] : []),
+      ];
+      if (errors.length > 0) setImageUploadError(errors.join(" "));
+    } finally {
+      imageUploadInProgressRef.current = false;
+      setIsImageUploading(false);
+      imageUploadStateChangeRef.current?.(false);
+    }
+  }, [disabled, editor, getSavedSelection, onImageUpload]);
+
+  useEffect(() => {
+    imageFilesHandlerRef.current = (files) => {
+      if (onImageUploadRef.current) {
+        void uploadAndInsertImages(files);
+      } else {
+        onImageFilesRef.current?.(files);
+      }
+    };
+  }, [uploadAndInsertImages]);
 
   const applyBlockStyle = (value: string) => {
     if (!editor || disabled) return;
@@ -349,7 +485,7 @@ const RichTextEditor = ({
         {divider}
         {group("Insert and table controls", <>
           {toolbarButton("Insert table", <Table2 className="size-4" />, false, toggle(() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()))}
-          {onImageFiles ? (
+          {onImageFiles || onImageUpload ? (
             <>
               <input
                 ref={imageInputRef}
@@ -357,11 +493,11 @@ const RichTextEditor = ({
                 accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 multiple
                 className="sr-only"
-                aria-label="Choose comment images"
-                disabled={disabled || imageActionDisabled}
+                aria-label={onImageUpload ? "Choose description images" : "Choose comment images"}
+                disabled={disabled || imageActionDisabled || isImageUploading}
                 onChange={(event) => {
                   const files = Array.from(event.currentTarget.files ?? []);
-                  if (files.length) onImageFilesRef.current?.(files);
+                  if (files.length) imageFilesHandlerRef.current(files);
                   event.currentTarget.value = "";
                 }}
               />
@@ -370,14 +506,23 @@ const RichTextEditor = ({
                 size="sm"
                 variant="ghost"
                 className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
-                disabled={!editor || disabled || imageActionDisabled}
-                title="Attach JPEG, PNG, or WebP images (up to 5 MiB each)"
-                aria-label="Attach images"
-                onMouseDown={(event) => event.preventDefault()}
+                disabled={!editor || disabled || imageActionDisabled || isImageUploading}
+                title={onImageUpload ? "Upload JPEG, PNG, or WebP images (up to 5 MiB each)" : "Attach JPEG, PNG, or WebP images (up to 5 MiB each)"}
+                aria-label={onImageUpload ? "Upload description images" : "Attach images"}
+                onMouseDown={(event) => {
+                  rememberSelection();
+                  event.preventDefault();
+                }}
                 onClick={() => imageInputRef.current?.click()}
               >
-                <ImagePlus className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Attach images</span>
+                {isImageUploading ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ImagePlus className="size-4" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">
+                  {isImageUploading ? "Uploading..." : onImageUpload ? "Upload images" : "Attach images"}
+                </span>
               </Button>
             </>
           ) : (
@@ -387,12 +532,18 @@ const RichTextEditor = ({
               variant="ghost"
               className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
               disabled
-              title="Image uploads are not available in this editor"
-              aria-label="Image upload unavailable"
+              title={imageUnavailableMessage ?? "Image uploads are not available in this editor"}
+              aria-label={imageUnavailableMessage ? "Save first to upload images" : "Image upload unavailable"}
             >
               <ImagePlus className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Image unavailable</span>
+              <span className="hidden sm:inline">{imageUnavailableMessage ? "Save to upload" : "Image unavailable"}</span>
             </Button>
+          )}
+          {editor?.isActive("image") && toolbarButton(
+            "Remove image",
+            <Trash2 className="size-4" />,
+            false,
+            toggle(() => editor.chain().focus().deleteSelection().run()),
           )}
           {editor?.isActive("table") && <>
             {toolbarButton("Add row", <Plus className="size-4" />, false, toggle(() => editor.chain().focus().addRowAfter().run()))}
@@ -445,12 +596,12 @@ const RichTextEditor = ({
       <div
         className={`relative min-w-0 overflow-x-auto rounded-xl border border-border/80 bg-background shadow-sm transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 ${isImageDragActive ? "border-primary bg-primary/5 ring-2 ring-primary/30" : ""}`}
         onDragEnter={(event) => {
-          if (Array.from(event.dataTransfer.types).includes("Files")) {
+          if ((onImageFiles || onImageUpload) && Array.from(event.dataTransfer.types).includes("Files")) {
             setIsImageDragActive(true);
           }
         }}
         onDragOver={(event) => {
-          if (Array.from(event.dataTransfer.types).includes("Files")) {
+          if ((onImageFiles || onImageUpload) && Array.from(event.dataTransfer.types).includes("Files")) {
             event.preventDefault();
           }
         }}
@@ -461,9 +612,9 @@ const RichTextEditor = ({
         }}
       >
         <EditorContent editor={editor} />
-        {isImageDragActive && onImageFiles && (
+        {isImageDragActive && (onImageFiles || onImageUpload) && (
           <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-background/90 text-sm font-medium text-primary">
-            Drop images to attach
+            Drop images to {onImageUpload ? "upload" : "attach"}
           </div>
         )}
         {editor?.isEmpty && (
@@ -474,9 +625,17 @@ const RichTextEditor = ({
       </div>
       {showImageNote && (
         <p className="text-xs leading-5 text-muted-foreground">
-          Image uploads are not available yet. Existing HTTPS image embeds remain visible.
+          {onImageUpload
+            ? "JPEG, PNG, or WebP up to 5 MiB each. Up to 10 uploaded images per description; save the description to attach them."
+            : imageUnavailableMessage ?? "Image uploads are not available yet. Existing HTTPS image embeds remain visible."}
         </p>
       )}
+      {isImageUploading && (
+        <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
+          Uploading images… Keep this editor open until uploads finish.
+        </p>
+      )}
+      {imageUploadError && <p className="text-sm text-destructive" role="alert">{imageUploadError}</p>}
     </div>
   );
 };

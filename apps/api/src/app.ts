@@ -15,6 +15,7 @@ import {
 import notificationRouter from "./routes/notification.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
+import descriptionImageRoutes from "./routes/descriptionImage.routes.js";
 const app = express();
 
 app.use(cors({ origin: apiRuntimeConfig.webOrigin, credentials: true }));
@@ -28,5 +29,6 @@ app.use("/api/auth", authRoutes);
 app.use("/api/notifications", notificationRouter);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/admin", requireAuth, requirePasswordChangeComplete, requireMasterAdmin, adminRoutes);
+app.use("/api/description-images", descriptionImageRoutes);
 app.use(errorMiddleware);
 export default app;

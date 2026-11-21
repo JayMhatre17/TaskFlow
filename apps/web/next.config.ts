@@ -7,14 +7,17 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
   async rewrites() {
-    const apiOrigin = process.env.TASKFLOW_API_ORIGIN;
+    const isDevelopment = process.env.NODE_ENV === "development";
+    const apiOrigin =
+      process.env.TASKFLOW_API_ORIGIN ??
+      (isDevelopment ? process.env.NEXT_PUBLIC_API_URL : undefined);
 
     if (!apiOrigin) {
-      if (process.env.NODE_ENV === "development") {
-        return [];
-      }
-
-      throw new Error("TASKFLOW_API_ORIGIN must be configured for production");
+      throw new Error(
+        isDevelopment
+          ? "TASKFLOW_API_ORIGIN or NEXT_PUBLIC_API_URL must be configured for development"
+          : "TASKFLOW_API_ORIGIN must be configured for production",
+      );
     }
 
     let parsedOrigin: URL;
@@ -22,7 +25,7 @@ const nextConfig: NextConfig = {
     try {
       parsedOrigin = new URL(apiOrigin);
     } catch {
-      throw new Error("TASKFLOW_API_ORIGIN must be a valid HTTP(S) origin");
+      throw new Error("The configured API origin must be a valid HTTP(S) origin");
     }
 
     if (
@@ -33,7 +36,7 @@ const nextConfig: NextConfig = {
       parsedOrigin.username ||
       parsedOrigin.password
     ) {
-      throw new Error("TASKFLOW_API_ORIGIN must be a valid HTTP(S) origin");
+      throw new Error("The configured API origin must be a valid HTTP(S) origin");
     }
 
     return [

@@ -6,7 +6,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import SelectRHF from "../forms/SelectRHF";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ProjectFormValues, projectSchema } from "./project.schema";
 import { toast } from "sonner";
 import { useCreateProject } from "@/hooks/mutation/useCreateProject";
@@ -16,6 +16,7 @@ import { getProjectEditLoginPath } from "@/lib/auth-redirect";
 import type { RichTextDocument } from "@/lib/api/rich-text.types";
 import RichTextEditor from "@/components/rich-text/RichTextEditor";
 import { legacyTextToRichText, sanitizeRichTextDocument } from "@/components/rich-text/rich-text.utils";
+import { uploadProjectDescriptionImage } from "@/lib/api/description-image.api";
 
 type ProjectFormProps = {
   mode: "create" | "edit";
@@ -34,6 +35,11 @@ const ProjectForm = ({ mode, projectId, defaultValues, descriptionContent = null
   );
   const [richTextValue, setRichTextValue] = useState<RichTextDocument | null>(initialRichText);
   const [richTextChanged, setRichTextChanged] = useState(false);
+  const [isImageUploadPending, setIsImageUploadPending] = useState(false);
+  const uploadDescriptionImage = useCallback(async (file: File) => {
+    if (mode !== "edit" || !projectId) throw new Error("Save the project before uploading images.");
+    return uploadProjectDescriptionImage(projectId, file);
+  }, [mode, projectId]);
 
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectSchema),
@@ -55,6 +61,10 @@ const ProjectForm = ({ mode, projectId, defaultValues, descriptionContent = null
   const { mutateAsync: updateProject } = useUpdateProject();
 
   const onSubmit = async (data: ProjectFormValues) => {
+    if (isImageUploadPending) {
+      toast.error("Wait for image uploads to finish before saving the project.");
+      return;
+    }
     const { description: legacyDescription, ...projectFields } = data;
     void legacyDescription;
     const requestData = richTextChanged
@@ -110,12 +120,15 @@ const ProjectForm = ({ mode, projectId, defaultValues, descriptionContent = null
           <label className="mb-2 block text-sm font-medium">Description</label>
           <RichTextEditor
             initialContent={initialRichText}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isImageUploadPending}
             onChange={(content) => {
               setRichTextChanged(true);
               setRichTextValue(content);
             }}
             label="Project description editor"
+            onImageUpload={mode === "edit" && projectId ? uploadDescriptionImage : undefined}
+            onImageUploadStateChange={setIsImageUploadPending}
+            imageUnavailableMessage={mode === "create" ? "Save the project first, then open Edit to upload description images." : undefined}
           />
         </div>
 
@@ -153,7 +166,7 @@ const ProjectForm = ({ mode, projectId, defaultValues, descriptionContent = null
           ]}
         />
 
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting || isImageUploadPending}>
           {isSubmitting
             ? mode === "create"
               ? "Creating..."

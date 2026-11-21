@@ -8292,7 +8292,7 @@ shadcn@^4.20.1:
     zod "^3.24.1"
     zod-to-json-schema "^3.24.6"
 
-sharp@^0.35.3, sharp@^0.35.4:
+sharp@0.35.4, sharp@^0.35.3, sharp@^0.35.4:
   version "0.35.4"
   resolved "https://registry.yarnpkg.com/sharp/-/sharp-0.35.4.tgz#361df3b2959daeb380541289960456c6be0f92de"
   integrity sha512-n++8XWcj+jCOr2IOl7h8LbKnGBDY4aPbmprMONBNFdn0ImXqpGVv5zliDs0V9HbmbCQLpbuo2ej9rAoOQTvMDA==

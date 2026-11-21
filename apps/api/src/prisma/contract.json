@@ -8,6 +8,10 @@
       "model": "AccountActivity",
       "namespace": "public"
     },
+    "descriptionImage": {
+      "model": "DescriptionImage",
+      "namespace": "public"
+    },
     "notification": {
       "model": "Notification",
       "namespace": "public"
@@ -95,6 +99,44 @@
               {
                 "name": "ROLE_CHANGED",
                 "value": "ROLE_CHANGED"
+              }
+            ]
+          },
+          "DescriptionImageState": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "UPLOADING",
+                "value": "UPLOADING"
+              },
+              {
+                "name": "DRAFT",
+                "value": "DRAFT"
+              },
+              {
+                "name": "ATTACHED",
+                "value": "ATTACHED"
+              },
+              {
+                "name": "ORPHANED",
+                "value": "ORPHANED"
+              },
+              {
+                "name": "DELETING",
+                "value": "DELETING"
+              }
+            ]
+          },
+          "DescriptionImageTarget": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PROJECT",
+                "value": "PROJECT"
+              },
+              {
+                "name": "TASK",
+                "value": "TASK"
               }
             ]
           },
@@ -454,6 +496,260 @@
               "table": "accountActivity"
             }
           },
+          "DescriptionImage": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "draftExpiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "draftProjectId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "draftTaskId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "mimeType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "originalFilename": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "orphanedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "projectId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "sizeBytes": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "state": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "DescriptionImageState",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "storageKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "target": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "DescriptionImageTarget",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "taskId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "uploadedById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "draftProject": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "draftProjectId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Project",
+                  "namespace": "public"
+                }
+              },
+              "draftTask": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "draftTaskId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              },
+              "project": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "projectId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Project",
+                  "namespace": "public"
+                }
+              },
+              "task": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "taskId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              },
+              "uploadedBy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "uploadedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "draftExpiresAt": {
+                  "column": "draftExpiresAt"
+                },
+                "draftProjectId": {
+                  "column": "draftProjectId"
+                },
+                "draftTaskId": {
+                  "column": "draftTaskId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "mimeType": {
+                  "column": "mimeType"
+                },
+                "originalFilename": {
+                  "column": "originalFilename"
+                },
+                "orphanedAt": {
+                  "column": "orphanedAt"
+                },
+                "projectId": {
+                  "column": "projectId"
+                },
+                "sizeBytes": {
+                  "column": "sizeBytes"
+                },
+                "state": {
+                  "column": "state"
+                },
+                "storageKey": {
+                  "column": "storageKey"
+                },
+                "target": {
+                  "column": "target"
+                },
+                "taskId": {
+                  "column": "taskId"
+                },
+                "uploadedById": {
+                  "column": "uploadedById"
+                }
+              },
+              "namespaceId": "public",
+              "table": "descriptionImage"
+            }
+          },
           "Notification": {
             "fields": {
               "commentId": {
@@ -737,6 +1033,36 @@
                 },
                 "to": {
                   "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "descriptionImageDrafts": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "draftProjectId"
+                  ]
+                },
+                "to": {
+                  "model": "DescriptionImage",
+                  "namespace": "public"
+                }
+              },
+              "descriptionImages": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "projectId"
+                  ]
+                },
+                "to": {
+                  "model": "DescriptionImage",
                   "namespace": "public"
                 }
               },
@@ -1696,6 +2022,36 @@
                 },
                 "to": {
                   "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "descriptionImageDrafts": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "draftTaskId"
+                  ]
+                },
+                "to": {
+                  "model": "DescriptionImage",
+                  "namespace": "public"
+                }
+              },
+              "descriptionImages": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "taskId"
+                  ]
+                },
+                "to": {
+                  "model": "DescriptionImage",
                   "namespace": "public"
                 }
               },
@@ -2735,6 +3091,21 @@
                   "model": "TaskActivity",
                   "namespace": "public"
                 }
+              },
+              "uploadedDescriptionImages": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "uploadedById"
+                  ]
+                },
+                "to": {
+                  "model": "DescriptionImage",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -2936,6 +3307,356 @@
                 ]
               },
               "uniques": []
+            },
+            "descriptionImage": {
+              "checks": [
+                {
+                  "expression": "\"state\" IN ('UPLOADING', 'DRAFT', 'ATTACHED', 'ORPHANED', 'DELETING')",
+                  "name": "descriptionImage_state_check_d2018768",
+                  "prefix": "descriptionImage_state_check"
+                },
+                {
+                  "expression": "\"target\" IN ('PROJECT', 'TASK')",
+                  "name": "descriptionImage_target_check_fec8250a",
+                  "prefix": "descriptionImage_target_check"
+                },
+                {
+                  "expression": "\"draftProjectId\" IS NULL OR \"state\" IN ('UPLOADING', 'DRAFT', 'DELETING')",
+                  "name": "description_image_draft_project_only_e03887e0",
+                  "prefix": "description_image_draft_project_only"
+                },
+                {
+                  "expression": "\"draftTaskId\" IS NULL OR (\"target\" = 'TASK' AND \"draftProjectId\" IS NOT NULL AND \"state\" IN ('UPLOADING', 'DRAFT', 'DELETING'))",
+                  "name": "description_image_draft_task_only_d7e95e3e",
+                  "prefix": "description_image_draft_task_only"
+                },
+                {
+                  "expression": "\"mimeType\" IN ('image/jpeg', 'image/png', 'image/webp')",
+                  "name": "description_image_mime_allowed_0b3c6ff4",
+                  "prefix": "description_image_mime_allowed"
+                },
+                {
+                  "expression": "(\"state\" IN ('UPLOADING', 'DRAFT') AND \"projectId\" IS NULL AND \"taskId\" IS NULL AND \"draftExpiresAt\" IS NOT NULL AND \"orphanedAt\" IS NULL) OR (\"state\" = 'ATTACHED' AND \"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))) OR (\"state\" = 'ORPHANED' AND \"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NOT NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))) OR (\"state\" = 'DELETING' AND ((\"projectId\" IS NULL AND \"taskId\" IS NULL AND \"draftExpiresAt\" IS NOT NULL AND \"orphanedAt\" IS NULL) OR (\"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NOT NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))))",
+                  "name": "description_image_ownership_state_valid_d1fc43e2",
+                  "prefix": "description_image_ownership_state_valid"
+                },
+                {
+                  "expression": "\"sizeBytes\" > 0 AND \"sizeBytes\" <= 5242880",
+                  "name": "description_image_size_valid_37f354af",
+                  "prefix": "description_image_size_valid"
+                },
+                {
+                  "expression": "(\"target\" = 'PROJECT' AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"projectId\" IS NULL)",
+                  "name": "description_image_target_parent_valid_eb1d4ba2",
+                  "prefix": "description_image_target_parent_valid"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "draftExpiresAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "draftProjectId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "draftTaskId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "mimeType": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "originalFilename": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "orphanedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "projectId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "sizeBytes": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "state": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "UPLOADING"
+                  },
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "DescriptionImageState",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "storageKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "target": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "DescriptionImageTarget",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "taskId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "uploadedById": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "projectId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "descriptionImage"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "project"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "taskId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "descriptionImage"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "task"
+                  }
+                },
+                {
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "draftProjectId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "descriptionImage"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "project"
+                  }
+                },
+                {
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "draftTaskId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "descriptionImage"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "task"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "uploadedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "descriptionImage"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "draftProjectId"
+                  ],
+                  "name": "descriptionImage_draftProjectId_idx_a7c1ed76",
+                  "prefix": "descriptionImage_draftProjectId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "draftProjectId",
+                    "state"
+                  ],
+                  "name": "descriptionImage_draftProjectId_state_idx_c0bfd5b2",
+                  "prefix": "descriptionImage_draftProjectId_state_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "draftTaskId"
+                  ],
+                  "name": "descriptionImage_draftTaskId_idx_fa3a3302",
+                  "prefix": "descriptionImage_draftTaskId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "draftTaskId",
+                    "state"
+                  ],
+                  "name": "descriptionImage_draftTaskId_state_idx_e61ede8d",
+                  "prefix": "descriptionImage_draftTaskId_state_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "projectId"
+                  ],
+                  "name": "descriptionImage_projectId_idx_a96e4d92",
+                  "prefix": "descriptionImage_projectId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "projectId",
+                    "state"
+                  ],
+                  "name": "descriptionImage_projectId_state_idx_cea2771c",
+                  "prefix": "descriptionImage_projectId_state_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "state",
+                    "draftExpiresAt"
+                  ],
+                  "name": "descriptionImage_state_draftExpiresAt_idx_fe24afd3",
+                  "prefix": "descriptionImage_state_draftExpiresAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "state",
+                    "orphanedAt"
+                  ],
+                  "name": "descriptionImage_state_orphanedAt_idx_3f5e11b8",
+                  "prefix": "descriptionImage_state_orphanedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "taskId"
+                  ],
+                  "name": "descriptionImage_taskId_idx_4965c936",
+                  "prefix": "descriptionImage_taskId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "taskId",
+                    "state"
+                  ],
+                  "name": "descriptionImage_taskId_state_idx_e8b19231",
+                  "prefix": "descriptionImage_taskId_state_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "uploadedById"
+                  ],
+                  "name": "descriptionImage_uploadedById_idx_b92fad21",
+                  "prefix": "descriptionImage_uploadedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "uploadedById",
+                    "state",
+                    "draftExpiresAt"
+                  ],
+                  "name": "descriptionImage_uploadedById_state_draftExpiresAt_idx_6b894662",
+                  "prefix": "descriptionImage_uploadedById_state_draftExpiresAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "storageKey"
+                  ]
+                }
+              ]
             },
             "notification": {
               "checks": [
@@ -4895,6 +5616,23 @@
                 "ROLE_CHANGED"
               ]
             },
+            "DescriptionImageState": {
+              "kind": "valueSet",
+              "values": [
+                "UPLOADING",
+                "DRAFT",
+                "ATTACHED",
+                "ORPHANED",
+                "DELETING"
+              ]
+            },
+            "DescriptionImageTarget": {
+              "kind": "valueSet",
+              "values": [
+                "PROJECT",
+                "TASK"
+              ]
+            },
             "NotificationType": {
               "kind": "valueSet",
               "values": [
@@ -4987,7 +5725,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7bafe0ba3f6d6e3e2c44537cd745deebc7120fcf8f02e0664508e281eec2c750"
+    "storageHash": "c0c50da955f7cdf4f724f0c56cdcfafa296b260f1963c89903a2dc191fa1d04b"
   },
   "execution": {
     "executionHash": "4f5b169da2781186fe20ac5d273958951da2da273e856be19d42cd02c7c540d9",

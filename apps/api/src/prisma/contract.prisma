@@ -12,6 +12,19 @@ enum UserStatus {
   DELETED
 }
 
+enum DescriptionImageTarget {
+  PROJECT
+  TASK
+}
+
+enum DescriptionImageState {
+  UPLOADING
+  DRAFT
+  ATTACHED
+  ORPHANED
+  DELETING
+}
+
 model User {
   id           Int    @id @default(autoincrement())
   name         String
@@ -41,6 +54,7 @@ model User {
   ownedProjects   Project[]       @relation("ProjectOwner")
   deletedProjects Project[]       @relation("ProjectDeletedBy")
   memberships     ProjectMember[]
+  uploadedDescriptionImages DescriptionImage[] @relation("DescriptionImageUploader")
 
   // Tasks
   createdTasks  Task[] @relation("TaskCreator")
@@ -133,6 +147,8 @@ model Project {
   membershipHistory ProjectMembershipHistory[]
   activities        ProjectActivity[]
   invitations       ProjectInvitation[]
+  descriptionImages      DescriptionImage[] @relation("ProjectDescriptionImages")
+  descriptionImageDrafts DescriptionImage[] @relation("DescriptionImageDraftProject")
 
   @@index([ownerId])
   @@index([deletedAt])
@@ -265,6 +281,8 @@ model Task {
   assignmentHistory TaskAssignmentHistory[]
   activities        TaskActivity[]
   comments          TaskComment[]
+  descriptionImages DescriptionImage[] @relation("TaskDescriptionImages")
+  descriptionImageDrafts DescriptionImage[] @relation("DescriptionImageDraftTask")
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
@@ -514,6 +532,87 @@ model TaskCommentAttachment {
     onDelete: Cascade
   )
 
+}
+
+model DescriptionImage {
+  id               Int                   @id @default(autoincrement())
+  target           DescriptionImageTarget
+  state            DescriptionImageState @default(UPLOADING)
+  storageKey       String                @unique
+  projectId        Int?
+  taskId           Int?
+  draftProjectId   Int?
+  draftTaskId      Int?
+  uploadedById     Int
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  createdAt        TimestamptzString     @default(now())
+  draftExpiresAt   TimestamptzString?
+  orphanedAt       TimestamptzString?
+
+  project Project? @relation(
+    "ProjectDescriptionImages",
+    fields: [projectId],
+    references: [id],
+    onDelete: Restrict
+  )
+  task Task? @relation(
+    "TaskDescriptionImages",
+    fields: [taskId],
+    references: [id],
+    onDelete: Restrict
+  )
+  draftProject Project? @relation(
+    "DescriptionImageDraftProject",
+    fields: [draftProjectId],
+    references: [id],
+    onDelete: SetNull
+  )
+  draftTask Task? @relation(
+    "DescriptionImageDraftTask",
+    fields: [draftTaskId],
+    references: [id],
+    onDelete: SetNull
+  )
+  uploadedBy User @relation(
+    "DescriptionImageUploader",
+    fields: [uploadedById],
+    references: [id],
+    onDelete: Restrict
+  )
+
+  @@index([projectId, state])
+  @@index([taskId, state])
+  @@index([uploadedById, state, draftExpiresAt])
+  @@index([state, draftExpiresAt])
+  @@index([state, orphanedAt])
+  @@index([draftProjectId, state])
+  @@index([draftTaskId, state])
+  @@check(
+    expression: "\"sizeBytes\" > 0 AND \"sizeBytes\" <= 5242880",
+    name: "description_image_size_valid"
+  )
+  @@check(
+    expression: "\"mimeType\" IN ('image/jpeg', 'image/png', 'image/webp')",
+    name: "description_image_mime_allowed"
+  )
+  @@check(
+    expression: "(\"target\" = 'PROJECT' AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"projectId\" IS NULL)",
+    name: "description_image_target_parent_valid"
+  )
+  @@check(
+    expression: "(\"state\" IN ('UPLOADING', 'DRAFT') AND \"projectId\" IS NULL AND \"taskId\" IS NULL AND \"draftExpiresAt\" IS NOT NULL AND \"orphanedAt\" IS NULL) OR (\"state\" = 'ATTACHED' AND \"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))) OR (\"state\" = 'ORPHANED' AND \"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NOT NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))) OR (\"state\" = 'DELETING' AND ((\"projectId\" IS NULL AND \"taskId\" IS NULL AND \"draftExpiresAt\" IS NOT NULL AND \"orphanedAt\" IS NULL) OR (\"draftExpiresAt\" IS NULL AND \"orphanedAt\" IS NOT NULL AND ((\"target\" = 'PROJECT' AND \"projectId\" IS NOT NULL AND \"taskId\" IS NULL) OR (\"target\" = 'TASK' AND \"taskId\" IS NOT NULL AND \"projectId\" IS NULL))))",
+    name: "description_image_ownership_state_valid"
+  )
+  @@check(
+    expression: "\"draftProjectId\" IS NULL OR \"state\" IN ('UPLOADING', 'DRAFT', 'DELETING')",
+    name: "description_image_draft_project_only"
+  )
+  @@check(
+    expression: "\"draftTaskId\" IS NULL OR (\"target\" = 'TASK' AND \"draftProjectId\" IS NOT NULL AND \"state\" IN ('UPLOADING', 'DRAFT', 'DELETING'))",
+    name: "description_image_draft_task_only"
+  )
 }
 
 enum NotificationType {

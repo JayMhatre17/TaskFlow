@@ -71,6 +71,10 @@ export function isSafeRichTextLinkUrl(value: string): boolean {
 export function isSafeRichTextImageUrl(value: string): boolean {
   if (value.trim() !== value || /[\u0000-\u001f\u007f]/.test(value)) return false;
 
+  // TaskFlow-hosted description images are private and fetched through the
+  // authenticated same-origin API. Accept only the exact server-issued path.
+  if (/^\/api\/description-images\/[1-9]\d*$/.test(value)) return true;
+
   try {
     const url = new URL(value);
     return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;

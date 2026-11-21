@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,6 +21,7 @@ import { formatUserOptionLabel } from "@/lib/user-display";
 import type { RichTextDocument } from "@/lib/api/rich-text.types";
 import RichTextEditor from "@/components/rich-text/RichTextEditor";
 import { legacyTextToRichText, sanitizeRichTextDocument } from "@/components/rich-text/rich-text.utils";
+import { uploadTaskDescriptionImage } from "@/lib/api/description-image.api";
 
 type TaskFormProps = {
   mode: "create" | "edit";
@@ -51,12 +52,17 @@ const TaskForm = ({
   );
   const [richTextValue, setRichTextValue] = useState<RichTextDocument | null>(initialRichText);
   const [richTextChanged, setRichTextChanged] = useState(false);
+  const [isDescriptionImageUploading, setIsDescriptionImageUploading] = useState(false);
   const [createdTaskAssignment, setCreatedTaskAssignment] = useState<{
     taskId: number;
     projectId: number;
     assigneeId: number;
     error: string;
   } | null>(null);
+  const uploadDescriptionImage = useCallback(async (file: File) => {
+    if (mode !== "edit" || !taskId) throw new Error("Save the task before uploading images.");
+    return uploadTaskDescriptionImage(taskId, file);
+  }, [mode, taskId]);
 
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(tskSchema),
@@ -188,6 +194,10 @@ const TaskForm = ({
   };
 
   const onSubmit = async (data: TaskFormValues) => {
+    if (isDescriptionImageUploading) {
+      toast.error("Wait for image uploads to finish before saving the task.");
+      return;
+    }
     const { assigneeId, description: legacyDescription, ...taskFormData } = data;
     void legacyDescription;
     const selectedAssigneeId = assigneeId ? Number(assigneeId) : null;
@@ -351,12 +361,15 @@ const TaskForm = ({
           <label className="mb-2 block text-sm font-medium">Description</label>
           <RichTextEditor
             initialContent={initialRichText}
-            disabled={isSubmitting || isCreating || isUpdating}
+            disabled={isSubmitting || isCreating || isUpdating || isDescriptionImageUploading}
             onChange={(content) => {
               setRichTextChanged(true);
               setRichTextValue(content);
             }}
             label="Task description editor"
+            onImageUpload={mode === "edit" && taskId ? uploadDescriptionImage : undefined}
+            onImageUploadStateChange={setIsDescriptionImageUploading}
+            imageUnavailableMessage={mode === "create" ? "Save the task first, then open Edit to upload description images." : undefined}
           />
         </div>
 
@@ -497,6 +510,7 @@ const TaskForm = ({
             type="submit"
             disabled={
               isUpdating || isCreating || assignTaskMutation.isPending || isSubmitting
+              || isDescriptionImageUploading
             }
             className="cursor-pointer"
           >

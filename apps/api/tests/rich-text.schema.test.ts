@@ -9,6 +9,7 @@ import {
   normalizeRichTextDocument,
   projectRichTextDocumentSchema,
   richTextDocumentSchema,
+  taskCommentRichTextDocumentSchema,
   taskRichTextDocumentSchema,
 } from "../src/schema/rich-text.schema.js";
 
@@ -22,6 +23,8 @@ const paragraph = (value: string) => ({
   type: "paragraph",
   content: [text(value)],
 });
+
+const imageNodeForTest = (src: string) => ({ type: "image", attrs: { src } });
 
 const document = (...content: unknown[]) => ({ version: 1, type: "doc", content });
 
@@ -111,6 +114,13 @@ describe("TaskFlow rich-text document schema", () => {
       expect(richTextDocumentSchema.safeParse(document({ type: "image", attrs: { src } })).success).toBe(false);
     },
   );
+
+  it("accepts the exact internal DescriptionImage reference while preserving HTTPS image support", () => {
+    expect(projectRichTextDocumentSchema.safeParse(document(imageNodeForTest("/api/description-images/123"))).success).toBe(true);
+    expect(projectRichTextDocumentSchema.safeParse(document(imageNodeForTest("https://cdn.example.com/image.png"))).success).toBe(true);
+    expect(projectRichTextDocumentSchema.safeParse(document(imageNodeForTest("/api/description-images/123?other=1"))).success).toBe(false);
+    expect(taskCommentRichTextDocumentSchema.safeParse(document(imageNodeForTest("/api/description-images/123"))).success).toBe(false);
+  });
 
   it("rejects malformed and non-rectangular tables", () => {
     expect(richTextDocumentSchema.safeParse(document({ type: "table", content: [{ type: "tableRow", content: [] }] })).success).toBe(false);

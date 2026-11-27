@@ -15,6 +15,20 @@ jobs:
   build-and-check:
     name: Build and check workspaces
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: taskflow_test
+          POSTGRES_USER: taskflow_ci
+          POSTGRES_PASSWORD: taskflow_ci_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taskflow_ci -d taskflow_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Check out repository
@@ -43,8 +57,24 @@ jobs:
       - name: Install dependencies from lockfile
         run: yarn install --frozen-lockfile
 
+      - name: Initialize disposable test database
+        working-directory: apps/api
+        run: yarn prisma db migrate --to c0c50da955f7cdf4f724f0c56cdcfafa296b260f1963c89903a2dc191fa1d04b
+        env:
+          NODE_ENV: development
+          DATABASE_URL: postgresql://taskflow_ci:taskflow_ci_only_password@127.0.0.1:5432/taskflow_test
+          DATABASE_URL_UNPOOLED: postgresql://taskflow_ci:taskflow_ci_only_password@127.0.0.1:5432/taskflow_test
+
+      - name: Run API tests
+        run: yarn workspace api test
+        env:
+          DATABASE_URL: postgresql://taskflow_ci:taskflow_ci_only_password@127.0.0.1:5432/taskflow_test
+
       - name: Build API workspace
         run: yarn workspace api build
+
+      - name: Type-check web workspace
+        run: yarn workspace web tsc --noEmit
 
       - name: Lint web workspace
         run: yarn workspace web lint

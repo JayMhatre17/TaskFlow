@@ -134,6 +134,42 @@ describe("Task API", () => {
     createdTaskId = response.body.id;
   });
 
+  it("allows an active project member to create a task in the member project", async () => {
+    const member = await createAuthenticatedAgent();
+    const project = await createTestProject({
+      name: `[TEST] Member task creation ${Date.now()}`,
+    });
+    const membership = await db.orm.public.ProjectMember.create({
+      projectId: project.id,
+      userId: member.user.id,
+      addedById: project.ownerId,
+      joinedAt: new Date().toISOString(),
+    });
+    let taskId: number | undefined;
+    const memberRequest = authenticatedRequestWithSession(member.session.id);
+
+    try {
+      const response = await memberRequest.post("/api/tasks").send({
+        title: `[TEST] Member-created task ${Date.now()}`,
+        status: "TODO",
+        priority: "LOW",
+        projectId: project.id,
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body.projectId).toBe(project.id);
+      taskId = response.body.id;
+    } finally {
+      if (taskId !== undefined) {
+        await db.orm.public.TaskActivity.where({ taskId }).deleteAll();
+        await db.orm.public.Task.where({ id: taskId }).delete();
+      }
+      await db.orm.public.ProjectMember.where({ id: membership.id }).delete();
+      await deleteTestProject(project.id);
+      await member.cleanup();
+    }
+  });
+
   it("creates a task with validated rich text and a legacy plain-text projection", async () => {
     const document = {
       version: 1,

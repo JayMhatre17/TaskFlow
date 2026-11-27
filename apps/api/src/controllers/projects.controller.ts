@@ -3,6 +3,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import {
   createProjectSchema,
   projectDateRangeSchema,
+  projectOptionsQuerySchema,
   projectQuerySchema,
   UpdateProjectSchema,
 } from "../schema/project.schema.js";
@@ -215,7 +216,8 @@ export const getProjectOptionsController = async (
   next: NextFunction,
 ) => {
   try {
-    const projects = await getProjectOptions(req.user!.id);
+    const { scope } = projectOptionsQuerySchema.parse(req.query);
+    const projects = await getProjectOptions(req.user!.id, scope);
 
     return res.json(projects);
   } catch (error) {

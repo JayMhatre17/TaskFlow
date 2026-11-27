@@ -129,3 +129,9 @@ export const projectQuerySchema = z.object({
 });
 
 export type ProjectQueryInput = z.infer<typeof projectQuerySchema>;
+
+export const projectOptionsQuerySchema = z.object({
+  scope: z.enum(["owned", "accessible"]).default("owned"),
+});
+
+export type ProjectOptionsQueryInput = z.infer<typeof projectOptionsQuerySchema>;

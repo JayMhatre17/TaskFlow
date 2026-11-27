@@ -20,6 +20,15 @@ const r2Environment = {
 };
 
 describe("API runtime configuration", () => {
+  it("rejects missing or invalid NODE_ENV values", () => {
+    expect(() => resolveApiRuntimeConfig({})).toThrow(
+      'NODE_ENV must be set to "development", "test", or "production"',
+    );
+    expect(() => resolveApiRuntimeConfig({ NODE_ENV: "prodution" })).toThrow(
+      'NODE_ENV must be set to "development", "test", or "production"',
+    );
+  });
+
   it("requires an explicit origin in production", () => {
     expect(() =>
       resolveApiRuntimeConfig({
@@ -121,6 +130,44 @@ describe("API runtime configuration", () => {
     expect(() =>
       resolveApiRuntimeConfig({ ...productionEnv, PORT: "0" }),
     ).toThrow("PORT must be an integer between 1 and 65535");
+  });
+
+  it("accepts test mode and always selects local storage", () => {
+    expect(
+      resolveApiRuntimeConfig({
+        NODE_ENV: "test",
+        TASKFLOW_STORAGE_PROVIDER: "r2",
+        TASKFLOW_R2_ACCOUNT_ID: "invalid",
+      }),
+    ).toMatchObject({
+      webOrigin: "http://localhost:3000",
+      port: 4000,
+      storage: { provider: "local" },
+    });
+  });
+
+  it("keeps the bootstrap secret optional but rejects weak configured values", () => {
+    expect(resolveApiRuntimeConfig(productionEnv).initialSetupSecret).toBeUndefined();
+    expect(
+      resolveApiRuntimeConfig({
+        ...productionEnv,
+        TASKFLOW_INITIAL_SETUP_SECRET: "s".repeat(32),
+      }).initialSetupSecret,
+    ).toBe("s".repeat(32));
+
+    expect(() =>
+      resolveApiRuntimeConfig({
+        ...productionEnv,
+        TASKFLOW_INITIAL_SETUP_SECRET: "too-short",
+      }),
+    ).toThrow("TASKFLOW_INITIAL_SETUP_SECRET must contain at least 32 bytes");
+
+    expect(() =>
+      resolveApiRuntimeConfig({
+        ...productionEnv,
+        TASKFLOW_INITIAL_SETUP_SECRET: " ".repeat(32),
+      }),
+    ).toThrow("TASKFLOW_INITIAL_SETUP_SECRET must contain at least 32 bytes");
   });
 
   it("validates R2 settings only when R2 is selected", () => {

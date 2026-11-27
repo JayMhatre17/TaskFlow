@@ -14,6 +14,16 @@ export type LoginInput = {
   password: string;
 };
 
+export type InitialSetupInput = {
+  name: string;
+  email: string;
+  password: string;
+};
+
+export type InitialSetupStatus = {
+  setupRequired: boolean;
+};
+
 export type ChangePasswordInput = {
   currentPassword: string;
   newPassword: string;
@@ -28,6 +38,25 @@ export const login = (credentials: LoginInput) =>
     method: "POST",
     path: "/api/auth/login",
     body: credentials,
+  });
+
+export const getInitialSetupStatus = () =>
+  apiRequest<InitialSetupStatus>({
+    method: "GET",
+    path: "/api/auth/setup-status",
+  });
+
+export const createInitialSetup = (
+  input: InitialSetupInput,
+  bootstrapSecret: string,
+) =>
+  apiRequest<{ message: string } & AuthUserResponse>({
+    method: "POST",
+    path: "/api/auth/initial-setup",
+    body: input,
+    headers: {
+      "x-taskflow-initial-setup-secret": bootstrapSecret,
+    },
   });
 
 export const getCurrentUser = () =>

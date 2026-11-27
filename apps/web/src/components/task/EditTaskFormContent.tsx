@@ -15,7 +15,7 @@ type EditTaskFormContentProps = {
 
 const EditTaskFormContent = ({ taskId }: EditTaskFormContentProps) => {
   const taskQuery = useTask(taskId);
-  const projectsQuery = useProjectOptions();
+  const projectsQuery = useProjectOptions("accessible");
 
   if (
     taskQuery.isError &&
@@ -76,6 +76,7 @@ const EditTaskFormContent = ({ taskId }: EditTaskFormContentProps) => {
       mode="edit"
       taskId={task.id}
       defaultValues={defaultValues}
+      existingAssignee={task.assignee}
       descriptionContent={task.descriptionContent}
       projectOptions={projectOptions}
     />

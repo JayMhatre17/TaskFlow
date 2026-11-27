@@ -1,6 +1,8 @@
 import { rateLimit } from "express-rate-limit";
 
-export const createLoginRateLimit = () =>
+export const createLoginRateLimit = (
+  message = "Too many login attempts. Please try again later.",
+) =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -9,7 +11,7 @@ export const createLoginRateLimit = () =>
     skipSuccessfulRequests: true,
     handler: (_req, res) => {
       res.status(429).json({
-        message: "Too many login attempts. Please try again later.",
+        message,
       });
     },
   });

@@ -17,17 +17,21 @@ import { useUpdateTask } from "@/hooks/mutation/useUpdateTask";
 import { useAssignTask } from "@/hooks/mutation/useAssignTask";
 import { useProjectMembers } from "@/hooks/queries/useProjectMembers";
 import useProject from "@/hooks/queries/useProject";
-import { formatUserOptionLabel } from "@/lib/user-display";
 import type { RichTextDocument } from "@/lib/api/rich-text.types";
 import RichTextEditor from "@/components/rich-text/RichTextEditor";
 import { legacyTextToRichText, sanitizeRichTextDocument } from "@/components/rich-text/rich-text.utils";
 import { uploadTaskDescriptionImage } from "@/lib/api/description-image.api";
+import type { TaskAssigneeSummary } from "@/lib/api/task.api";
+import {
+  buildTaskAssigneeOptions,
+} from "./task-assignee-options";
 
 type TaskFormProps = {
   mode: "create" | "edit";
   taskId?: number;
   initialProjectId?: number;
   defaultValues?: TaskFormValues;
+  existingAssignee?: TaskAssigneeSummary | null;
   descriptionContent?: RichTextDocument | null;
   projectOptions: {
     label: string;
@@ -38,6 +42,7 @@ type TaskFormProps = {
 const TaskForm = ({
   mode,
   defaultValues,
+  existingAssignee = null,
   initialProjectId,
   descriptionContent = null,
   taskId,
@@ -96,12 +101,34 @@ const TaskForm = ({
     selectedProjectId,
     hasSelectedProject,
   );
-  const eligibleAssigneeIds = useMemo(() => {
-    const ids = new Set<number>();
-    if (projectQuery.data?.ownerId) ids.add(projectQuery.data.ownerId);
-    for (const member of membersQuery.data ?? []) ids.add(member.userId);
-    return ids;
-  }, [membersQuery.data, projectQuery.data]);
+  const existingAssigneeId = defaultValues?.assigneeId
+    ? Number(defaultValues.assigneeId)
+    : null;
+  const {
+    eligibleAssigneeIds,
+    existingUnavailableAssigneeOption,
+    options: assigneeOptions,
+  } = useMemo(
+    () =>
+      buildTaskAssigneeOptions({
+        owner: projectQuery.data?.owner ?? null,
+        ownerId: projectQuery.data?.ownerId ?? null,
+        members: membersQuery.data ?? [],
+        isEdit: mode === "edit",
+        existingAssigneeId,
+        existingAssignee,
+        eligibilityLoaded: projectQuery.isSuccess && membersQuery.isSuccess,
+      }),
+    [
+      existingAssignee,
+      existingAssigneeId,
+      membersQuery.data,
+      membersQuery.isSuccess,
+      mode,
+      projectQuery.data,
+      projectQuery.isSuccess,
+    ],
+  );
   const previousProjectValue = useRef(selectedProjectValue);
 
   useEffect(() => {
@@ -111,51 +138,8 @@ const TaskForm = ({
         shouldDirty: true,
         shouldValidate: true,
       });
-      return;
     }
-
-    if (
-      mode === "edit" &&
-      hasSelectedProject &&
-      projectQuery.isSuccess &&
-      membersQuery.isSuccess &&
-      form.getValues("assigneeId") &&
-      !eligibleAssigneeIds.has(Number(form.getValues("assigneeId")))
-    ) {
-      form.setValue("assigneeId", "", {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-    }
-  }, [
-    eligibleAssigneeIds,
-    form,
-    hasSelectedProject,
-    membersQuery.isSuccess,
-    mode,
-    projectQuery.isSuccess,
-    selectedProjectValue,
-  ]);
-
-  const assigneeOptions = [
-    { label: "Unassigned", value: "" },
-    ...(projectQuery.data
-      ? [
-          {
-            label: formatUserOptionLabel(projectQuery.data.owner),
-            value: String(projectQuery.data.ownerId),
-          },
-        ]
-      : []),
-    ...(membersQuery.data ?? [])
-      .filter((member) => member.userId !== projectQuery.data?.ownerId)
-      .map((member) => {
-        return {
-          label: formatUserOptionLabel(member),
-          value: String(member.userId),
-        };
-      }),
-  ];
+  }, [form, selectedProjectValue]);
 
   const {
     register,
@@ -443,6 +427,13 @@ const TaskForm = ({
                 Retry loading assignees
               </Button>
             </div>
+          )}
+          {existingUnavailableAssigneeOption && (
+            <p className="text-sm text-muted-foreground" role="status">
+              The current assignee is inactive or no longer eligible. Their
+              assignment is preserved; choose an active assignee or Unassigned
+              to change it.
+            </p>
           )}
           {hasSelectedProject &&
             !assignmentLoading &&

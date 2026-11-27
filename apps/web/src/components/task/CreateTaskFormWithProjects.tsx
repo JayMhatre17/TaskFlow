@@ -11,7 +11,8 @@ const CreateTaskFormWithProjects = ({
 }: {
   initialProjectId?: number;
 }) => {
-  const { data: projects, isPending, isError, error, refetch } = useProjectOptions();
+  const { data: projects, isPending, isError, error, refetch } =
+    useProjectOptions("accessible");
 
   if (isPending) {
     return <LoadingState message="Loading projects..." />;

@@ -21,6 +21,18 @@ Production API startup requires:
 
 The API validates production configuration before it mounts routes. Missing or invalid required settings fail startup without displaying their values. CORS allows only the configured web origin and credentials. The session cookie remains `HttpOnly`, `Secure` in production, `SameSite=Lax`, path `/`, and expires after seven days.
 
+### First Master Admin bootstrap
+
+Before opening an empty TaskFlow deployment to its operator, configure the server-only API environment variable `TASKFLOW_INITIAL_SETUP_SECRET`. It is optional at API startup so already-initialized deployments continue running, but the initial setup endpoint rejects every request when it is missing. If configured, it must contain at least 32 UTF-8 bytes. The setup-status response does not reveal whether this variable is configured.
+
+Generate a cryptographically random value with Node.js:
+
+```sh
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url') + '\n')"
+```
+
+For local development, set it only in the API process environment or the API's private local environment configuration. In production, add it to the API host's secret environment settings. Do not put it in a web environment file, source code, Docker build arguments, or any `NEXT_PUBLIC_*` variable. The setup form sends it in a request header; production setup must be performed over HTTPS. Do not log request headers. Clear/unset the secret after the first Master Admin is created. Any User row permanently closes setup, even if this secret remains configured. A failed or lost setup response can be resolved by rechecking setup status and signing in with the account credentials.
+
 `DATABASE_URL_UNPOOLED` is for Prisma migration tooling, not the running API. A production migration job must provide it explicitly and run the reviewed migration workflow against the intended database. Do not give migration credentials to the API runtime unless the platform requires a shared environment group.
 
 The API requires `TASKFLOW_STORAGE_PROVIDER` explicitly in production and accepts only `local` or `r2`; it never silently chooses a production provider. Select `r2` for a Render deployment because Render Free filesystems are ephemeral and do not support persistent disks. Local storage is appropriate only on a host with a durable filesystem. `TASKFLOW_STORAGE_DIR` applies only to local storage and is required in production when local is selected, but configuring a path alone does not guarantee durability. The `docker-compose.prod.yml` example uses a pre-existing external volume named `taskflow-image-data`; ensure the volume is actually durable and back it up with the database. Development defaults to local storage, and test mode always forces local storage regardless of R2 settings.

@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile.web
       args:
         NEXT_PUBLIC_API_URL: http://localhost:4000
+        TASKFLOW_API_ORIGIN: http://api:4000
     container_name: taskflow-web
     ports:
       - "3000:3000"
@@ -37,6 +38,8 @@ services:
       - "4000:4000"
     env_file:
       - apps/api/.env.docker
+    environment:
+      NODE_ENV: development
     depends_on:
       db:
         condition: service_healthy

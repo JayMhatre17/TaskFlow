@@ -13,6 +13,7 @@ import {
 type SelectOption = {
   label: string;
   value: string;
+  disabled?: boolean;
 };
 
 type SelectRHFProps = {
@@ -61,7 +62,11 @@ const SelectRHF = ({
 
                 <SelectContent alignItemWithTrigger={false}>
                   {options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
+                    <SelectItem
+                      key={option.value}
+                      value={option.value}
+                      disabled={option.disabled}
+                    >
                       {option.label}
                     </SelectItem>
                   ))}

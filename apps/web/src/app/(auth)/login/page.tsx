@@ -1,4 +1,4 @@
-import LoginForm from "@/components/login/LoginForm";
+import InitialSetupGate from "@/components/login/InitialSetupGate";
 
 export default function LoginPage() {
   return (
@@ -23,7 +23,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <LoginForm />
+          <InitialSetupGate page="login" />
         </div>
       </div>
     </main>

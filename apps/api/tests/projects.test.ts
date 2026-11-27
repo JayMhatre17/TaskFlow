@@ -90,6 +90,11 @@ describe("GET /api/projects", () => {
       `project-list-deleted-${Date.now()}@example.com`,
       "password123",
     );
+    const unrelatedOwner = await createUser(
+      "Project List Unrelated Owner",
+      `project-list-unrelated-${Date.now()}@example.com`,
+      "password123",
+    );
     const marker = `[TEST] Project list access ${Date.now()}`;
     const projectIds: number[] = [];
 
@@ -116,6 +121,10 @@ describe("GET /api/projects", () => {
       const deletedProject = await createProject(
         deletedOwner.id,
         `${marker} deleted`,
+      );
+      const unrelatedProject = await createProject(
+        unrelatedOwner.id,
+        `${marker} unrelated`,
       );
 
       await db.orm.public.ProjectMember.create({
@@ -166,6 +175,32 @@ describe("GET /api/projects", () => {
       expect(returnedIds).toHaveLength(2);
       expect(new Set(returnedIds).size).toBe(returnedIds.length);
       expect(response.body.pagination.total).toBe(2);
+
+      const ownedOptionsResponse = await authenticatedRequest().get(
+        "/api/projects/options",
+      );
+      expect(ownedOptionsResponse.status).toBe(200);
+      const ownedOptionIds = ownedOptionsResponse.body.map(
+        (project: { id: number }) => project.id,
+      );
+      expect(ownedOptionIds).toContain(ownedProject.id);
+      expect(ownedOptionIds).not.toContain(memberProject.id);
+      expect(ownedOptionIds).not.toContain(deletedProject.id);
+      expect(ownedOptionIds).not.toContain(unrelatedProject.id);
+
+      const accessibleOptionsResponse = await authenticatedRequest()
+        .get("/api/projects/options")
+        .query({ scope: "accessible" });
+      expect(accessibleOptionsResponse.status).toBe(200);
+      const accessibleOptionIds = accessibleOptionsResponse.body.map(
+        (project: { id: number }) => project.id,
+      );
+      expect(accessibleOptionIds).toContain(ownedProject.id);
+      expect(accessibleOptionIds).toContain(memberProject.id);
+      expect(accessibleOptionIds).not.toContain(inaccessibleProject.id);
+      expect(accessibleOptionIds).not.toContain(deletedProject.id);
+      expect(accessibleOptionIds).not.toContain(unrelatedProject.id);
+      expect(new Set(accessibleOptionIds).size).toBe(accessibleOptionIds.length);
     } finally {
       for (const projectId of projectIds) {
         await db.orm.public.ProjectMember.where({
@@ -173,7 +208,12 @@ describe("GET /api/projects", () => {
         }).deleteAll();
         await db.orm.public.Project.where({ id: projectId }).delete();
       }
-      for (const userId of [owner.id, inaccessibleOwner.id, deletedOwner.id]) {
+      for (const userId of [
+        owner.id,
+        inaccessibleOwner.id,
+        deletedOwner.id,
+        unrelatedOwner.id,
+      ]) {
         await db.orm.public.User.where({ id: userId }).delete();
       }
     }

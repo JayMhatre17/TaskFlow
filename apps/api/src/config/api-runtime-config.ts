@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { validateNodeEnvironment } from "./node-environment.js";
 
 type RuntimeEnvironment = NodeJS.ProcessEnv;
 
@@ -6,6 +7,7 @@ export type ApiRuntimeConfig = {
   webOrigin: string;
   port: number;
   storage: ImageStorageConfig;
+  initialSetupSecret?: string;
 };
 
 export type ImageStorageConfig =
@@ -66,7 +68,8 @@ const validatePostgresUrl = (value: string) => {
 export const resolveApiRuntimeConfig = (
   env: RuntimeEnvironment,
 ): ApiRuntimeConfig => {
-  const production = env.NODE_ENV === "production";
+  const nodeEnvironment = validateNodeEnvironment(env.NODE_ENV);
+  const production = nodeEnvironment === "production";
   const configuredOrigin = env.WEB_ORIGIN?.trim();
 
   if (production && !configuredOrigin) {
@@ -83,6 +86,19 @@ export const resolveApiRuntimeConfig = (
   }
   if (databaseUrl) validatePostgresUrl(databaseUrl);
 
+  // Optional so already-initialized deployments can continue running without
+  // a bootstrap credential. Setup itself fails closed while it is absent.
+  const initialSetupSecret = env.TASKFLOW_INITIAL_SETUP_SECRET;
+  if (
+    initialSetupSecret !== undefined &&
+    (!initialSetupSecret.trim() ||
+      Buffer.byteLength(initialSetupSecret, "utf8") < 32)
+  ) {
+    throw new Error(
+      "TASKFLOW_INITIAL_SETUP_SECRET must contain at least 32 bytes",
+    );
+  }
+
   // Test runs must never contact a real R2 account, even if a developer's
   // environment happens to contain production storage settings.
   const requestedStorageProvider = env.TASKFLOW_STORAGE_PROVIDER?.trim();
@@ -91,7 +107,7 @@ export const resolveApiRuntimeConfig = (
   }
 
   const configuredStorageProvider =
-    env.NODE_ENV === "test"
+    nodeEnvironment === "test"
       ? "local"
       : requestedStorageProvider || "local";
   if (configuredStorageProvider !== "local" && configuredStorageProvider !== "r2") {
@@ -163,7 +179,12 @@ export const resolveApiRuntimeConfig = (
     throw new Error("PORT must be an integer between 1 and 65535");
   }
 
-  return { webOrigin, port, storage };
+  return {
+    webOrigin,
+    port,
+    storage,
+    ...(initialSetupSecret === undefined ? {} : { initialSetupSecret }),
+  };
 };
 
 export const apiRuntimeConfig = resolveApiRuntimeConfig(process.env);

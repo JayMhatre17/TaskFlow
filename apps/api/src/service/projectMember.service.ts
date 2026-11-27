@@ -69,6 +69,7 @@ export const getProjectMembers = async (projectId: number, userId: number) => {
 
     return {
       userId: member.userId,
+      isActive: Boolean(identityAvailable),
       name: identityAvailable ? user.name : undefined,
       email: identityAvailable ? user.email : undefined,
       joinedAt: member.joinedAt,

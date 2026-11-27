@@ -2,6 +2,7 @@ import { apiRequest } from "./client";
 
 export type ProjectMemberSummary = {
   userId: number;
+  isActive: boolean;
   name?: string;
   email?: string;
   joinedAt: string;

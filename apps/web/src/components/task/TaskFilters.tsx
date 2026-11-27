@@ -40,7 +40,7 @@ const TaskFilters = ({ isRefreshing, onRefresh }: TaskFiltersProps) => {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
-  const { data: projects } = useProjectOptions();
+  const { data: projects } = useProjectOptions("accessible");
   const selectedProject = projects?.find(
     (project) => String(project.id) === searchParams.get("projectId"),
   );

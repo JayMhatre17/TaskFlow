@@ -61,6 +61,12 @@ describe("project member candidate search", () => {
         `${searchTerm}-inactive@example.com`,
       );
       candidates.push(inactiveCandidate.id);
+      await db.orm.public.ProjectMember.create({
+        projectId: project.id,
+        userId: inactiveCandidate.id,
+        addedById: owner.user.id,
+        removedAt: null,
+      });
       await db.orm.public.User.where({ id: inactiveCandidate.id }).update({
         status: "DEACTIVATED",
       });
@@ -104,15 +110,28 @@ describe("project member candidate search", () => {
       );
       expect(listedMember).toMatchObject({
         userId: member.user.id,
+        isActive: true,
         name: member.user.name,
         email: member.user.email,
       });
       expect(Object.keys(listedMember).sort()).toEqual([
         "email",
+        "isActive",
         "joinedAt",
         "name",
         "userId",
       ]);
+
+      const listedInactiveMember = membersResponse.body.find(
+        (listed: { userId: number }) =>
+          listed.userId === inactiveCandidate.id,
+      );
+      expect(listedInactiveMember).toMatchObject({
+        userId: inactiveCandidate.id,
+        isActive: false,
+      });
+      expect(listedInactiveMember).not.toHaveProperty("name");
+      expect(listedInactiveMember).not.toHaveProperty("email");
 
       const memberResponse = await authenticatedRequestWithSession(
         member.session.id,

@@ -1,10 +1,13 @@
-import { getProjectOptions } from "@/lib/api/project.api";
+import {
+  getProjectOptions,
+  type ProjectOptionsScope,
+} from "@/lib/api/project.api";
 import { useQuery } from "@tanstack/react-query";
 
-const useProjectOptions = () => {
+const useProjectOptions = (scope: ProjectOptionsScope = "owned") => {
   return useQuery({
-    queryKey: ["projects", "Options"],
-    queryFn: getProjectOptions,
+    queryKey: ["projects", "Options", scope],
+    queryFn: () => getProjectOptions(scope),
   });
 };
 

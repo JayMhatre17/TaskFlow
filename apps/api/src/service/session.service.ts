@@ -4,19 +4,16 @@ import { Temporal } from "@js-temporal/polyfill";
 
 const SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60; // 7 days in seconds
 
-export const createSession = async (userId: number) => {
-  const sessionId = randomBytes(32).toString("hex");
-
-  const expiresAt = Temporal.Now.instant().add({
+export const buildSessionRecord = (userId: number) => ({
+  id: randomBytes(32).toString("hex"),
+  userId,
+  expiresAt: Temporal.Now.instant().add({
     seconds: SESSION_DURATION_SECONDS,
-  });
+  }),
+});
 
-  return db.orm.public.Session.create({
-    id: sessionId,
-    userId,
-    expiresAt,
-  });
-};
+export const createSession = async (userId: number) =>
+  db.orm.public.Session.create(buildSessionRecord(userId));
 
 export const getSessionById = async (sessionId: string) => {
   return db.orm.public.Session.where({ id: sessionId }).first();

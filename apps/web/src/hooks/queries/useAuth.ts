@@ -5,11 +5,24 @@ import {
   login,
   logout,
   updateCurrentUserProfile,
+  getInitialSetupStatus,
 } from "@/lib/api/auth.api";
 
 export const authQueryKeys = {
   currentUser: ["auth", "current-user"] as const,
+  initialSetupStatus: ["auth", "initial-setup-status"] as const,
 };
+
+export const useInitialSetupStatus = () =>
+  useQuery({
+    queryKey: authQueryKeys.initialSetupStatus,
+    queryFn: getInitialSetupStatus,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
 
 export const useCurrentUser = () =>
   useQuery({

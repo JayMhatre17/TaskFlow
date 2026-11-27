@@ -18,16 +18,16 @@ const toActivityValue = (value: unknown): string | null => {
   return String(value);
 };
 
-export const getProjects = async (query: ProjectQueryInput, userId: number) => {
+const getAccessibleProjectQuery = async (userId: number) => {
   const memberships = await db.orm.public.ProjectMember.where({
     userId,
     removedAt: null,
   }).all();
-  const memberProjectIds = memberships.map(
-    (membership) => membership.projectId,
-  );
+  const memberProjectIds = [...new Set(
+    memberships.map((membership) => membership.projectId),
+  )];
 
-  let projectQuery = db.orm.public.Project.where((project) =>
+  return db.orm.public.Project.where((project) =>
     memberProjectIds.length > 0
       ? or(
           project.ownerId.eq(userId),
@@ -35,6 +35,10 @@ export const getProjects = async (query: ProjectQueryInput, userId: number) => {
         )
       : project.ownerId.eq(userId),
   ).where({ deletedAt: null });
+};
+
+export const getProjects = async (query: ProjectQueryInput, userId: number) => {
+  let projectQuery = await getAccessibleProjectQuery(userId);
 
   if (query.status) {
     projectQuery = projectQuery.where({
@@ -331,11 +335,19 @@ export const deleteProject = async (id: number, userId: number) => {
   });
 };
 
-export const getProjectOptions = async (userId: number) => {
-  const projects = await db.orm.public.Project.where({
-    ownerId: userId,
-    deletedAt: null,
-  }).all();
+export type ProjectOptionsScope = "owned" | "accessible";
+
+export const getProjectOptions = async (
+  userId: number,
+  scope: ProjectOptionsScope = "owned",
+) => {
+  const projectQuery = scope === "accessible"
+    ? await getAccessibleProjectQuery(userId)
+    : db.orm.public.Project.where({
+        ownerId: userId,
+        deletedAt: null,
+      });
+  const projects = await projectQuery.all();
 
   return projects.map((project) => ({
     id: project.id,

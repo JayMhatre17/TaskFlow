@@ -14,6 +14,11 @@ import {
 import { ApiError } from "../errors/api.error.js";
 import { db } from "../prisma/db.js";
 import {
+  createFirstMasterAdmin,
+  isInitialSetupRequired,
+} from "../service/initial-setup.service.js";
+import { initialSetupSchema } from "../schema/auth.schema.js";
+import {
   getSessionCookieOptions,
   getSessionCookieSecurityOptions,
 } from "../config/session-cookie.js";
@@ -47,6 +52,59 @@ export const loginController = async (
     });
   } catch (error) {
     next(error);
+  }
+};
+
+export const initialSetupStatusController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+
+  try {
+    const setupRequired = await isInitialSetupRequired();
+    return res.status(200).json({ setupRequired });
+  } catch {
+    // Do not turn a database failure into setupRequired=true or expose
+    // database diagnostics through this unauthenticated endpoint.
+    return res.status(503).json({
+      message: "Setup status is temporarily unavailable",
+    });
+  }
+};
+
+export const initialSetupController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+
+  try {
+    const input = initialSetupSchema.parse(req.body);
+    const bootstrapSecret = req.get("x-taskflow-initial-setup-secret");
+    const { user, session } = await createFirstMasterAdmin(
+      input,
+      bootstrapSecret,
+    );
+
+    res.cookie(SESSION_COOKIE_NAME, session.id, getSessionCookieOptions());
+    return res.status(201).json({
+      message: "Initial setup complete",
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        isProtectedAdmin: user.isProtectedAdmin,
+        mustChangePassword: user.mustChangePassword,
+      },
+    });
+  } catch (error) {
+    return next(error);
   }
 };
 

@@ -5,6 +5,25 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+export const initialSetupSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Name is required")
+    .max(100, "Name cannot exceed 100 characters"),
+  email: z
+    .email()
+    .max(254, "Email cannot exceed 254 characters")
+    .trim()
+    .toLowerCase(),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password cannot exceed 128 characters"),
+}).strict();
+
+export type InitialSetupInput = z.infer<typeof initialSetupSchema>;
+
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const updateProfileSchema = z.object({

@@ -63,6 +63,8 @@ export type ProjectOption = {
   name: string;
 };
 
+export type ProjectOptionsScope = "owned" | "accessible";
+
 export type ProjectTaskOverview = {
   summary: {
     totalTasks: number;
@@ -137,9 +139,10 @@ export const getProjectTaskOverview = (projectId: number) =>
     path: `/api/projects/${projectId}/task-overview`,
   });
 
-export const getProjectOptions = () => {
+export const getProjectOptions = (scope: ProjectOptionsScope = "owned") => {
   return apiRequest<ProjectOption[]>({
     method: "GET",
     path: "/api/projects/options",
+    params: scope === "owned" ? undefined : { scope },
   });
 };

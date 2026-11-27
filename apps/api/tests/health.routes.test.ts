@@ -4,6 +4,9 @@ import request from "supertest";
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   rawSql: vi.fn(() => ({
+    affectedCount: vi.fn(() => ({
+      build: vi.fn(() => "setup-isolation-plan"),
+    })),
     returnsRow: vi.fn(() => ({
       build: vi.fn(() => "readiness-plan"),
     })),

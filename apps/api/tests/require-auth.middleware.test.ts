@@ -67,7 +67,12 @@ describe("requireAuth middleware", () => {
       id: user.id,
       name: user.name,
       email: user.email,
+      role: user.role,
+      isProtectedAdmin: user.isProtectedAdmin,
+      mustChangePassword: user.mustChangePassword,
     });
+    expect(response.body.user).not.toHaveProperty("passwordHash");
+    expect(response.body.user).not.toHaveProperty("status");
   });
 
   it("should reject an existing session after the account is deactivated", async () => {

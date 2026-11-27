@@ -6,6 +6,7 @@ import { createUser } from "../src/service/auth.service";
 import { createSession } from "../src/service/session.service";
 import { createProject } from "../src/service/project.service";
 import { createTask } from "../src/service/task.service";
+import { hashpassword } from "../src/utils/password";
 
 const cleanupIds = new Set<number>();
 const projectCleanupIds = new Set<number>();
@@ -314,11 +315,31 @@ describe("Master Admin user management", () => {
   });
 
   it("forces active regular users to change their existing password without resetting it", async () => {
-    const master = await createAccount("force-change-master", { master: true });
-    const regular = await createAccount("force-change-regular");
-    const target = await createAccount("force-change-target");
-    const protectedTarget = await createAccount("force-change-protected-target", { master: true });
-    const inactiveTarget = await createAccount("force-change-inactive-target");
+    const fixturePasswordHash = await hashpassword("password123");
+    const createScenarioAccount = async (
+      label: string,
+      options: { master?: boolean; role?: "USER" | "ADMIN"; mustChangePassword?: boolean } = {},
+    ) => {
+      const user = await db.orm.public.User.create({
+        name: `${label} User`,
+        email: `${label.toLowerCase()}-${Date.now()}-${Math.random()}@example.com`,
+        passwordHash: fixturePasswordHash,
+      });
+      cleanupIds.add(user.id);
+      await db.orm.public.User.where({ id: user.id }).update({
+        role: options.role ?? (options.master ? "ADMIN" : "USER"),
+        isProtectedAdmin: options.master ?? false,
+        mustChangePassword: options.mustChangePassword ?? false,
+      });
+      const session = await createSession(user.id);
+      return { user, session };
+    };
+
+    const master = await createScenarioAccount("force-change-master", { master: true });
+    const regular = await createScenarioAccount("force-change-regular");
+    const target = await createScenarioAccount("force-change-target");
+    const protectedTarget = await createScenarioAccount("force-change-protected-target", { master: true });
+    const inactiveTarget = await createScenarioAccount("force-change-inactive-target");
     await db.orm.public.User.where({ id: inactiveTarget.user.id }).update({
       status: "DEACTIVATED",
       deactivatedAt: "2026-01-01T00:00:00Z",

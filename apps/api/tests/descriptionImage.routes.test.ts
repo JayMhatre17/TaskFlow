@@ -11,6 +11,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/prisma/db.js", () => ({
   db: {
+    raw: {
+      sql: vi.fn(() => ({
+        affectedCount: vi.fn(() => ({
+          build: vi.fn(() => "setup-isolation-plan"),
+        })),
+        returnsRow: vi.fn(() => ({
+          build: vi.fn(() => "setup-lock-plan"),
+        })),
+      })),
+    },
     orm: {
       public: {
         User: {

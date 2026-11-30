@@ -13,13 +13,16 @@ import {
 
 describe("ProjectInvitation service", () => {
   const createdProjectIds: number[] = [];
+  const createdUserIds: number[] = [];
 
   const createTestUser = async (suffix: string) => {
-    return createUser(
+    const user = await createUser(
       `Invitation Test ${suffix}`,
       `invitation-${suffix}-${Date.now()}@example.com`,
       "password123",
     );
+    createdUserIds.push(user.id);
+    return user;
   };
 
   const createTestProject = async (ownerId: number) => {
@@ -40,13 +43,33 @@ describe("ProjectInvitation service", () => {
   };
 
   afterEach(async () => {
+    const cleanupErrors: unknown[] = [];
+
     for (const projectId of createdProjectIds) {
-      await db.orm.public.Project.where({
-        id: projectId,
-      }).delete();
+      try {
+        await db.orm.public.Project.where({
+          id: projectId,
+        }).delete();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
     }
 
     createdProjectIds.length = 0;
+
+    for (const userId of createdUserIds) {
+      try {
+        await db.orm.public.User.where({ id: userId }).delete();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+
+    createdUserIds.length = 0;
+
+    if (cleanupErrors.length > 0) {
+      throw new AggregateError(cleanupErrors, "Failed to clean up invitation test fixtures");
+    }
   });
 
   it("should create a pending invitation for an existing user", async () => {
@@ -694,6 +717,9 @@ describe("ProjectInvitation service", () => {
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(
       1,
     );
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(
+      1,
+    );
     const rejectedResult = results.find(
       (result) => result.status === "rejected",
     );
@@ -711,8 +737,95 @@ describe("ProjectInvitation service", () => {
       removedAt: null,
     }).first();
 
-    expect(["ACCEPTED", "REJECTED"]).toContain(invitation?.status);
-    expect(Boolean(membership)).toBe(invitation?.status === "ACCEPTED");
+    const acceptWon = results[0].status === "fulfilled";
+    expect(invitation?.status).toBe(acceptWon ? "ACCEPTED" : "REJECTED");
+    expect(Boolean(membership)).toBe(acceptWon);
+  });
+  it("allows only one concurrent cancel or accept action", async () => {
+    const owner = await createTestUser("concurrent-cancel-accept-owner");
+    const recipient = await createTestUser("concurrent-cancel-accept-recipient");
+    const project = await createTestProject(owner.id);
+    const invitationResult = await createProjectInvitation(
+      project.id,
+      recipient.email,
+      owner.id,
+    );
+
+    const results = await Promise.allSettled([
+      cancelProjectInvitation(
+        invitationResult.invitation.id,
+        owner.id,
+        project.id,
+      ),
+      acceptProjectInvitation(invitationResult.token, recipient.id),
+    ]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(
+      1,
+    );
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(
+      1,
+    );
+    expect(results.find((result) => result.status === "rejected")).toMatchObject({
+      status: "rejected",
+      reason: { statusCode: 409 },
+    });
+
+    const invitation = await db.orm.public.ProjectInvitation.where({
+      id: invitationResult.invitation.id,
+    }).first();
+    const membership = await db.orm.public.ProjectMember.where({
+      projectId: project.id,
+      userId: recipient.id,
+      removedAt: null,
+    }).first();
+    const cancelWon = results[0].status === "fulfilled";
+
+    expect(invitation?.status).toBe(cancelWon ? "CANCELLED" : "ACCEPTED");
+    expect(Boolean(membership)).toBe(!cancelWon);
+  });
+  it("allows only one concurrent cancel or reject action", async () => {
+    const owner = await createTestUser("concurrent-cancel-reject-owner");
+    const recipient = await createTestUser("concurrent-cancel-reject-recipient");
+    const project = await createTestProject(owner.id);
+    const invitationResult = await createProjectInvitation(
+      project.id,
+      recipient.email,
+      owner.id,
+    );
+
+    const results = await Promise.allSettled([
+      cancelProjectInvitation(
+        invitationResult.invitation.id,
+        owner.id,
+        project.id,
+      ),
+      rejectProjectInvitation(invitationResult.token, recipient.id),
+    ]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(
+      1,
+    );
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(
+      1,
+    );
+    expect(results.find((result) => result.status === "rejected")).toMatchObject({
+      status: "rejected",
+      reason: { statusCode: 409 },
+    });
+
+    const invitation = await db.orm.public.ProjectInvitation.where({
+      id: invitationResult.invitation.id,
+    }).first();
+    const membership = await db.orm.public.ProjectMember.where({
+      projectId: project.id,
+      userId: recipient.id,
+      removedAt: null,
+    }).first();
+    const cancelWon = results[0].status === "fulfilled";
+
+    expect(invitation?.status).toBe(cancelWon ? "CANCELLED" : "REJECTED");
+    expect(membership).toBeNull();
   });
   it("should reject when a different registered user tries to reject the invitation", async () => {
     const owner = await createTestUser("reject-wrong-owner");

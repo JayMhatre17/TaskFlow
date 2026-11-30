@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "../src/prisma/db";
 import { createUser } from "../src/service/auth.service";
+import { hashpassword } from "../src/utils/password";
 import {
   addProjectMember,
   removeProjectMember,
@@ -49,10 +50,18 @@ describe("ProjectMember service", () => {
   });
 
   it("should unassign a removed member's tasks only in the removed project and record history", async () => {
-    const owner = await createTestUser("remove-assignee-owner");
-    const memberUser = await createTestUser("remove-assignee-member");
-    const otherMember = await createTestUser("remove-assignee-other-member");
-    const otherProjectOwner = await createTestUser("remove-assignee-other-owner");
+    const fixturePasswordHash = await hashpassword("password123");
+    const createScenarioUser = (suffix: string) =>
+      db.orm.public.User.create({
+        name: `Project Member Test ${suffix}`,
+        email: `project-member-${suffix}-${Date.now()}@example.com`,
+        passwordHash: fixturePasswordHash,
+      });
+
+    const owner = await createScenarioUser("remove-assignee-owner");
+    const memberUser = await createScenarioUser("remove-assignee-member");
+    const otherMember = await createScenarioUser("remove-assignee-other-member");
+    const otherProjectOwner = await createScenarioUser("remove-assignee-other-owner");
     const project = await createTestProject(owner.id);
     const otherProject = await createTestProject(otherProjectOwner.id);
 

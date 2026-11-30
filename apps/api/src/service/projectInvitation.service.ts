@@ -133,18 +133,18 @@ export const acceptProjectInvitation = async (
 
   return db.transaction(async (tx) => {
     const acceptedAt = new Date().toISOString();
-    const claimedInvitation = await tx.orm.public.ProjectInvitation.where({
+    const claimedCount = await tx.orm.public.ProjectInvitation.where({
       id: invitation.id,
       status: "PENDING",
     })
       .where((pending) => pending.expiresAt.gt(acceptedAt))
-      .update({
+      .updateAndCount({
         recipientId: userId,
         status: "ACCEPTED",
         acceptedAt,
       });
 
-    if (!claimedInvitation) {
+    if (claimedCount === 0) {
       const currentInvitation = await tx.orm.public.ProjectInvitation.where({
         id: invitation.id,
       }).first();
@@ -254,17 +254,17 @@ export const rejectProjectInvitation = async (
   const rejectedAt = new Date().toISOString();
 
   return db.transaction(async (tx) => {
-    const rejectedInvitation = await tx.orm.public.ProjectInvitation.where({
+    const claimedCount = await tx.orm.public.ProjectInvitation.where({
       id: invitation.id,
       status: "PENDING",
     })
       .where((pending) => pending.expiresAt.gt(rejectedAt))
-      .update({
+      .updateAndCount({
         status: "REJECTED",
         rejectedAt,
       });
 
-    if (!rejectedInvitation) {
+    if (claimedCount === 0) {
       const currentInvitation = await tx.orm.public.ProjectInvitation.where({
         id: invitation.id,
       }).first();
@@ -281,6 +281,13 @@ export const rejectProjectInvitation = async (
       }
 
       throw new ApiError(409, "Invitation is no longer pending");
+    }
+
+    const rejectedInvitation = await tx.orm.public.ProjectInvitation.where({
+      id: invitation.id,
+    }).first();
+    if (!rejectedInvitation) {
+      throw new ApiError(404, "Invitation not found");
     }
 
     return rejectedInvitation;
@@ -318,14 +325,21 @@ export const cancelProjectInvitation = async (
   const cancelledAt = new Date().toISOString();
 
   return db.transaction(async (tx) => {
-    const cancelledInvitation = await tx.orm.public.ProjectInvitation.where({
+    const cancelledCount = await tx.orm.public.ProjectInvitation.where({
       id: invitation.id,
       status: "PENDING",
-    }).update({
+    }).updateAndCount({
       status: "CANCELLED",
       cancelledAt,
     });
 
+    if (cancelledCount === 0) {
+      throw new ApiError(409, "Only pending invitations can be cancelled");
+    }
+
+    const cancelledInvitation = await tx.orm.public.ProjectInvitation.where({
+      id: invitation.id,
+    }).first();
     if (!cancelledInvitation) {
       throw new ApiError(409, "Only pending invitations can be cancelled");
     }

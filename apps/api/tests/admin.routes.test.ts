@@ -232,11 +232,31 @@ describe("Master Admin user management", () => {
   });
 
   it("resets passwords only for active regular accounts and returns the generated password once", async () => {
-    const master = await createAccount("password-reset-master", { master: true });
-    const regular = await createAccount("password-reset-regular");
-    const target = await createAccount("password-reset-target");
-    const protectedTarget = await createAccount("password-reset-protected-target", { master: true });
-    const inactiveTarget = await createAccount("password-reset-inactive-target");
+    const fixturePasswordHash = await hashpassword("password123");
+    const createResetScenarioAccount = async (
+      label: string,
+      options: { master?: boolean; role?: "USER" | "ADMIN"; mustChangePassword?: boolean } = {},
+    ) => {
+      const user = await db.orm.public.User.create({
+        name: `${label} User`,
+        email: `${label.toLowerCase()}-${Date.now()}-${Math.random()}@example.com`,
+        passwordHash: fixturePasswordHash,
+      });
+      cleanupIds.add(user.id);
+      await db.orm.public.User.where({ id: user.id }).update({
+        role: options.role ?? (options.master ? "ADMIN" : "USER"),
+        isProtectedAdmin: options.master ?? false,
+        mustChangePassword: options.mustChangePassword ?? false,
+      });
+      const session = await createSession(user.id);
+      return { user, session };
+    };
+
+    const master = await createResetScenarioAccount("password-reset-master", { master: true });
+    const regular = await createResetScenarioAccount("password-reset-regular");
+    const target = await createResetScenarioAccount("password-reset-target");
+    const protectedTarget = await createResetScenarioAccount("password-reset-protected-target", { master: true });
+    const inactiveTarget = await createResetScenarioAccount("password-reset-inactive-target");
     await db.orm.public.User.where({ id: inactiveTarget.user.id }).update({
       status: "DEACTIVATED",
       deactivatedAt: "2026-01-01T00:00:00Z",

@@ -28,6 +28,10 @@ describe("image storage provider selection", () => {
         calls.push("r2");
         return fakeStorage();
       },
+      tigris: () => {
+        calls.push("tigris");
+        return fakeStorage();
+      },
     };
 
     createImageStorage({ provider: "local" }, factories);
@@ -43,5 +47,16 @@ describe("image storage provider selection", () => {
         endpoint: `https://${"a".repeat(32)}.r2.cloudflarestorage.com`,
       }, factories);
     expect(calls).toEqual(["r2"]);
+
+    calls.length = 0;
+    createImageStorage({
+      provider: "tigris",
+      bucketName: "taskflow-production-uploads",
+      endpoint: "https://t3.storage.dev",
+      region: "auto",
+      accessKeyId: "test-only-tigris-access-key-id",
+      secretAccessKey: "test-only-tigris-secret-access-key",
+    }, factories);
+    expect(calls).toEqual(["tigris"]);
   });
 });

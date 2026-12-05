@@ -15,7 +15,7 @@ Production API startup requires:
 - `NODE_ENV=production`
 - `WEB_ORIGIN`: the HTTPS origin of the public TaskFlow web application, with no path.
 - `DATABASE_URL`: the API runtime PostgreSQL connection.
-- `TASKFLOW_STORAGE_PROVIDER`: explicitly choose `r2` for Render or `local` only when the API host provides a durable filesystem.
+- `TASKFLOW_STORAGE_PROVIDER`: explicitly choose `r2` or `tigris` for Render, or `local` only when the API host provides a durable filesystem.
 - `TASKFLOW_STORAGE_DIR`: an explicitly mounted durable directory while the local image-storage adapter is in use.
 - `PORT`: use the assigned platform port when provided; the API defaults to 4000 for Docker Compose.
 
@@ -35,7 +35,7 @@ For local development, set it only in the API process environment or the API's p
 
 `DATABASE_URL_UNPOOLED` is for Prisma migration tooling, not the running API. A production migration job must provide it explicitly and run the reviewed migration workflow against the intended database. Do not give migration credentials to the API runtime unless the platform requires a shared environment group.
 
-The API requires `TASKFLOW_STORAGE_PROVIDER` explicitly in production and accepts only `local` or `r2`; it never silently chooses a production provider. Select `r2` for a Render deployment because Render Free filesystems are ephemeral and do not support persistent disks. Local storage is appropriate only on a host with a durable filesystem. `TASKFLOW_STORAGE_DIR` applies only to local storage and is required in production when local is selected, but configuring a path alone does not guarantee durability. The `docker-compose.prod.yml` example uses a pre-existing external volume named `taskflow-image-data`; ensure the volume is actually durable and back it up with the database. Development defaults to local storage, and test mode always forces local storage regardless of R2 settings.
+The API requires `TASKFLOW_STORAGE_PROVIDER` explicitly in production and accepts `local`, `r2`, or `tigris`; it never silently chooses a production provider. Select R2 or Tigris for a Render deployment because Render Free filesystems are ephemeral and do not support persistent disks. Local storage is appropriate only on a host with a durable filesystem. `TASKFLOW_STORAGE_DIR` applies only to local storage and is required in production when local is selected, but configuring a path alone does not guarantee durability. The `docker-compose.prod.yml` example uses a pre-existing external volume named `taskflow-image-data`; ensure the volume is actually durable and back it up with the database. Development defaults to local storage, and test mode always forces local storage regardless of R2 or Tigris settings.
 
 ## Docker Compose production example
 
@@ -69,6 +69,19 @@ Select R2 using `TASKFLOW_STORAGE_PROVIDER=r2` and configure these API environme
 `TASKFLOW_STORAGE_DIR` applies only to local storage. The API uses the R2 S3 endpoint for server-to-server object operations. It does not send bucket URLs, signed URLs, or credentials to the frontend. Images continue to be retrieved only through authenticated TaskFlow API routes, which re-check task and project access. These instructions do not create a bucket, token, or provider configuration.
 
 Cloudflare documents that R2 buckets are private by default, supports the AWS JavaScript S3 client with region `auto` and the account endpoint, and recommends bucket-scoped Object Read & Write API tokens: [R2 S3 setup](https://developers.cloudflare.com/r2/get-started/s3/), [bucket creation and privacy](https://developers.cloudflare.com/r2/buckets/create-buckets/), and [public access settings](https://developers.cloudflare.com/r2/buckets/public-buckets/).
+
+## Private Tigris setup
+
+Keep the Tigris bucket private. Create an access key restricted to the production bucket with only the object permissions required by TaskFlow: PutObject, GetObject, HeadObject, and DeleteObject. Configure these API environment variable names in the backend host's secret environment settings:
+
+- `TASKFLOW_STORAGE_PROVIDER` — `tigris`
+- `TASKFLOW_TIGRIS_BUCKET_NAME` — the Tigris bucket name
+- `TASKFLOW_TIGRIS_ENDPOINT` — the S3 endpoint, for example `https://t3.storage.dev`
+- `TASKFLOW_TIGRIS_REGION` — Tigris's S3 region value, `auto`
+- `TASKFLOW_TIGRIS_ACCESS_KEY_ID`
+- `TASKFLOW_TIGRIS_SECRET_ACCESS_KEY`
+
+Do not put the Tigris credentials in frontend configuration, source files, or logs. TaskFlow uses the AWS S3 SDK server-side; objects remain private and are retrieved through authenticated TaskFlow API endpoints. The API does not expose object URLs or storage keys. Tigris documents the endpoint, `auto` region, AWS SDK compatibility, and virtual-host addressing in its [S3 integration guide](https://www.tigrisdata.com/docs/sdks/s3.md). These instructions do not create or access a Tigris bucket or credentials.
 
 ## Proxy and rate limiting
 

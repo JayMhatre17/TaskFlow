@@ -18,6 +18,17 @@ const r2Environment = {
   TASKFLOW_R2_ACCESS_KEY_ID: "test-only-access-key-id",
   TASKFLOW_R2_SECRET_ACCESS_KEY: "test-only-secret-access-key",
 };
+const tigrisEnvironment = {
+  NODE_ENV: "production",
+  WEB_ORIGIN: "https://taskflow.example",
+  DATABASE_URL: "postgresql://db.example/taskflow",
+  TASKFLOW_STORAGE_PROVIDER: "tigris",
+  TASKFLOW_TIGRIS_BUCKET_NAME: "taskflow-production-uploads",
+  TASKFLOW_TIGRIS_ENDPOINT: "https://t3.storage.dev",
+  TASKFLOW_TIGRIS_REGION: "auto",
+  TASKFLOW_TIGRIS_ACCESS_KEY_ID: "test-only-tigris-access-key-id",
+  TASKFLOW_TIGRIS_SECRET_ACCESS_KEY: "test-only-tigris-secret-access-key",
+};
 
 describe("API runtime configuration", () => {
   it("rejects missing or invalid NODE_ENV values", () => {
@@ -105,7 +116,7 @@ describe("API runtime configuration", () => {
         ...productionEnv,
         TASKFLOW_STORAGE_PROVIDER: "filesystem",
       }),
-    ).toThrow("TASKFLOW_STORAGE_PROVIDER must be either local or r2");
+    ).toThrow("TASKFLOW_STORAGE_PROVIDER must be local, r2, or tigris");
   });
 
   it("accepts production local storage only when a storage directory is configured", () => {
@@ -185,7 +196,7 @@ describe("API runtime configuration", () => {
         NODE_ENV: "development",
         TASKFLOW_STORAGE_PROVIDER: "invalid",
       }),
-    ).toThrow("TASKFLOW_STORAGE_PROVIDER must be either local or r2");
+    ).toThrow("TASKFLOW_STORAGE_PROVIDER must be local, r2, or tigris");
 
     expect(() =>
       resolveApiRuntimeConfig({
@@ -235,6 +246,58 @@ describe("API runtime configuration", () => {
         TASKFLOW_R2_BUCKET_NAME: "invalid",
         TASKFLOW_R2_ACCESS_KEY_ID: "",
         TASKFLOW_R2_SECRET_ACCESS_KEY: "",
+      }).storage,
+    ).toEqual({ provider: "local" });
+  });
+
+  it("validates and resolves Tigris configuration only when selected", () => {
+    expect(resolveApiRuntimeConfig(tigrisEnvironment).storage).toEqual({
+      provider: "tigris",
+      bucketName: tigrisEnvironment.TASKFLOW_TIGRIS_BUCKET_NAME,
+      endpoint: tigrisEnvironment.TASKFLOW_TIGRIS_ENDPOINT,
+      region: tigrisEnvironment.TASKFLOW_TIGRIS_REGION,
+      accessKeyId: tigrisEnvironment.TASKFLOW_TIGRIS_ACCESS_KEY_ID,
+      secretAccessKey: tigrisEnvironment.TASKFLOW_TIGRIS_SECRET_ACCESS_KEY,
+    });
+
+    expect(() =>
+      resolveApiRuntimeConfig({
+        ...tigrisEnvironment,
+        TASKFLOW_TIGRIS_ENDPOINT: "http://storage.example.invalid",
+      }),
+    ).toThrow("TASKFLOW_TIGRIS_ENDPOINT must be a valid HTTPS origin");
+
+    expect(() =>
+      resolveApiRuntimeConfig({
+        ...tigrisEnvironment,
+        TASKFLOW_TIGRIS_ENDPOINT: "https://storage.example.invalid/path",
+      }),
+    ).toThrow("TASKFLOW_TIGRIS_ENDPOINT must be a valid HTTPS origin");
+
+    expect(() =>
+      resolveApiRuntimeConfig({
+        ...tigrisEnvironment,
+        TASKFLOW_TIGRIS_ENDPOINT: "https://user:pass@storage.example.invalid",
+      }),
+    ).toThrow("TASKFLOW_TIGRIS_ENDPOINT must be a valid HTTPS origin");
+
+    const requiredVariables = [
+      "TASKFLOW_TIGRIS_BUCKET_NAME",
+      "TASKFLOW_TIGRIS_ENDPOINT",
+      "TASKFLOW_TIGRIS_REGION",
+      "TASKFLOW_TIGRIS_ACCESS_KEY_ID",
+      "TASKFLOW_TIGRIS_SECRET_ACCESS_KEY",
+    ] as const;
+    for (const variable of requiredVariables) {
+      const { [variable]: _removed, ...withoutVariable } = tigrisEnvironment;
+      expect(() => resolveApiRuntimeConfig(withoutVariable)).toThrow(variable);
+    }
+
+    expect(
+      resolveApiRuntimeConfig({
+        ...productionEnv,
+        TASKFLOW_R2_ACCOUNT_ID: undefined,
+        TASKFLOW_TIGRIS_BUCKET_NAME: undefined,
       }).storage,
     ).toEqual({ provider: "local" });
   });

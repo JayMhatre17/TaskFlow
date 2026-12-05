@@ -19,7 +19,38 @@ export type ImageStorageConfig =
       accessKeyId: string;
       secretAccessKey: string;
       endpoint: string;
+    }
+  | {
+      provider: "tigris";
+      bucketName: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      endpoint: string;
+      region: string;
     };
+
+const parseStorageEndpoint = (value: string, variableName: string) => {
+  let parsed: URL;
+
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${variableName} must be a valid HTTPS origin`);
+  }
+
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash ||
+    parsed.username ||
+    parsed.password
+  ) {
+    throw new Error(`${variableName} must be a valid HTTPS origin`);
+  }
+
+  return parsed.origin;
+};
 
 const parseHttpOrigin = (value: string, production: boolean) => {
   let parsed: URL;
@@ -110,8 +141,14 @@ export const resolveApiRuntimeConfig = (
     nodeEnvironment === "test"
       ? "local"
       : requestedStorageProvider || "local";
-  if (configuredStorageProvider !== "local" && configuredStorageProvider !== "r2") {
-    throw new Error("TASKFLOW_STORAGE_PROVIDER must be either local or r2");
+  if (
+    configuredStorageProvider !== "local" &&
+    configuredStorageProvider !== "r2" &&
+    configuredStorageProvider !== "tigris"
+  ) {
+    throw new Error(
+      "TASKFLOW_STORAGE_PROVIDER must be local, r2, or tigris",
+    );
   }
 
   let storage: ImageStorageConfig = { provider: "local" };
@@ -134,24 +171,11 @@ export const resolveApiRuntimeConfig = (
       throw new Error("TASKFLOW_R2_SECRET_ACCESS_KEY is required when R2 storage is selected");
     }
 
-    const endpoint = env.TASKFLOW_R2_ENDPOINT?.trim() ||
-      `https://${accountId}.r2.cloudflarestorage.com`;
-    let parsedEndpoint: URL;
-    try {
-      parsedEndpoint = new URL(endpoint);
-    } catch {
-      throw new Error("TASKFLOW_R2_ENDPOINT must be a valid HTTPS origin");
-    }
-    if (
-      parsedEndpoint.protocol !== "https:" ||
-      parsedEndpoint.pathname !== "/" ||
-      parsedEndpoint.search ||
-      parsedEndpoint.hash ||
-      parsedEndpoint.username ||
-      parsedEndpoint.password
-    ) {
-      throw new Error("TASKFLOW_R2_ENDPOINT must be a valid HTTPS origin");
-    }
+    const endpoint = parseStorageEndpoint(
+      env.TASKFLOW_R2_ENDPOINT?.trim() ||
+        `https://${accountId}.r2.cloudflarestorage.com`,
+      "TASKFLOW_R2_ENDPOINT",
+    );
 
     storage = {
       provider: "r2",
@@ -159,7 +183,49 @@ export const resolveApiRuntimeConfig = (
       bucketName,
       accessKeyId,
       secretAccessKey,
-      endpoint: parsedEndpoint.origin,
+      endpoint,
+    };
+  } else if (configuredStorageProvider === "tigris") {
+    const bucketName = env.TASKFLOW_TIGRIS_BUCKET_NAME?.trim();
+    const endpoint = env.TASKFLOW_TIGRIS_ENDPOINT?.trim();
+    const region = env.TASKFLOW_TIGRIS_REGION?.trim();
+    const accessKeyId = env.TASKFLOW_TIGRIS_ACCESS_KEY_ID?.trim();
+    const secretAccessKey = env.TASKFLOW_TIGRIS_SECRET_ACCESS_KEY;
+
+    if (
+      !bucketName ||
+      !/^(?=.{3,63}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(bucketName)
+    ) {
+      throw new Error(
+        "TASKFLOW_TIGRIS_BUCKET_NAME must be a valid bucket name",
+      );
+    }
+    if (!endpoint) {
+      throw new Error("TASKFLOW_TIGRIS_ENDPOINT is required when Tigris storage is selected");
+    }
+    if (!region) {
+      throw new Error(
+        "TASKFLOW_TIGRIS_REGION is required when Tigris storage is selected",
+      );
+    }
+    if (!accessKeyId) {
+      throw new Error(
+        "TASKFLOW_TIGRIS_ACCESS_KEY_ID is required when Tigris storage is selected",
+      );
+    }
+    if (!secretAccessKey?.trim()) {
+      throw new Error(
+        "TASKFLOW_TIGRIS_SECRET_ACCESS_KEY is required when Tigris storage is selected",
+      );
+    }
+
+    storage = {
+      provider: "tigris",
+      bucketName,
+      endpoint: parseStorageEndpoint(endpoint, "TASKFLOW_TIGRIS_ENDPOINT"),
+      region,
+      accessKeyId,
+      secretAccessKey,
     };
   }
 

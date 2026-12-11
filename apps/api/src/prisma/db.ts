@@ -10,7 +10,7 @@ temporalGlobal.Temporal ??= Temporal;
 
 if (process.env.NODE_ENV !== "test") {
   dotenv.config({
-    path: ".env",
+    path: process.env.DOTENV_CONFIG_PATH ?? ".env",
   });
 }
 export const db = postgres<Contract>({

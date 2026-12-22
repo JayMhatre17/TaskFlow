@@ -4,7 +4,7 @@ import path from "node:path";
 const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
-  output: "standalone",
+  output: process.env.VERCEL ? undefined : "standalone",
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
   async rewrites() {
     const isDevelopment = process.env.NODE_ENV === "development";
